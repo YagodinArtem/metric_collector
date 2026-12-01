@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/YagodinArtem/metric_collector.git/internal/config"
 	models "github.com/YagodinArtem/metric_collector.git/internal/model"
 	"github.com/YagodinArtem/metric_collector.git/internal/repository"
 	"github.com/YagodinArtem/metric_collector.git/internal/service"
@@ -34,8 +35,17 @@ func TestDefaultSender_SendWithInterval(t *testing.T) {
 
 	serverAddr := strings.TrimPrefix(ts.URL, "http://")
 
-	poller := NewPoller(1, mss)
-	sender := NewSender(2, serverAddr, mss)
+	senderCfg := config.SenderConfig{
+		Address:        serverAddr,
+		ReportInterval: 2,
+	}
+
+	pollerCfg := config.PollerConfig{
+		PollInterval: 1,
+	}
+
+	poller := NewPoller(&pollerCfg, mss)
+	sender := NewSender(&senderCfg, mss)
 
 	go poller.SinglePollWithInterval()
 	go sender.SendWithInterval()

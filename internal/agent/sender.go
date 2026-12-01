@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/YagodinArtem/metric_collector.git/internal/config"
 	"github.com/YagodinArtem/metric_collector.git/internal/handler"
 	models "github.com/YagodinArtem/metric_collector.git/internal/model"
 )
@@ -23,8 +24,8 @@ type DefaultSender struct {
 	client   http.Client
 }
 
-func NewSender(sendIntervalSec int,
-	address string,
+func NewSender(
+	cfg *config.SenderConfig,
 	mss handler.MetricStorageService[models.Metrics, string]) Sender {
 
 	client := http.Client{
@@ -32,8 +33,8 @@ func NewSender(sendIntervalSec int,
 	}
 
 	return &DefaultSender{
-		interval: time.Duration(sendIntervalSec) * time.Second,
-		address:  address,
+		interval: time.Duration(cfg.ReportInterval) * time.Second,
+		address:  cfg.Address,
 		mss:      mss,
 		client:   client,
 	}

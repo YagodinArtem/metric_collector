@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/YagodinArtem/metric_collector.git/internal/config"
 	models "github.com/YagodinArtem/metric_collector.git/internal/model"
 	"github.com/YagodinArtem/metric_collector.git/internal/repository"
 	"github.com/YagodinArtem/metric_collector.git/internal/service"
@@ -15,7 +16,8 @@ func TestDefaultMetricsPoller_PollWithInterval(t *testing.T) {
 
 	storage := repository.NewMemStorage()
 	mss := service.NewMemStorageMetricStorageService(storage)
-	poller := NewPoller(3, mss)
+
+	poller := NewPoller(&config.PollerConfig{PollInterval: 3}, mss)
 
 	cur := time.Now().UnixMilli()
 

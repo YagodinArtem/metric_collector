@@ -5,6 +5,7 @@ import (
 	"runtime"
 	"time"
 
+	"github.com/YagodinArtem/metric_collector.git/internal/config"
 	"github.com/YagodinArtem/metric_collector.git/internal/handler"
 	models "github.com/YagodinArtem/metric_collector.git/internal/model"
 )
@@ -13,10 +14,6 @@ const (
 	RandomSource  = "random"
 	RuntimeSource = "runtime"
 )
-
-type MetricGetter[INPUT any, OUTPUT any] interface {
-	GetMetricValue(INPUT, PolledMetric) OUTPUT
-}
 
 type Poller interface {
 	InfinityPoll()
@@ -33,11 +30,11 @@ type DefaultMetricsPoller struct {
 }
 
 func NewPoller(
-	pollIntervalSec int,
+	cfg *config.PollerConfig,
 	mss handler.MetricStorageService[models.Metrics, string]) Poller {
 
 	return &DefaultMetricsPoller{
-		pollInterval: time.Duration(pollIntervalSec) * time.Second,
+		pollInterval: time.Duration(cfg.PollInterval) * time.Second,
 		mss:          mss,
 		polledList:   PolledMetricList,
 	}
@@ -75,12 +72,12 @@ func (p DefaultMetricsPoller) SinglePollWithInterval() {
 
 func (p DefaultMetricsPoller) poll() {
 
+	var m runtime.MemStats
+	runtime.ReadMemStats(&m)
+
 	for _, polledMetric := range p.polledList {
 
 		slog.Info("now poll", "polled metric name", polledMetric.metricName)
-
-		var m runtime.MemStats
-		runtime.ReadMemStats(&m)
 
 		switch polledMetric.source {
 

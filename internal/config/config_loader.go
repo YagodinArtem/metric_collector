@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"strconv"
@@ -13,10 +14,13 @@ type ServerConfig struct {
 	Address string `env:"SERVER_ADDRESS" envDefault:"localhost:8080"`
 }
 
-type AgentConfig struct {
+type PollerConfig struct {
+	PollInterval int `env:"POLL_INTERVAL" envDefault:"2"`
+}
+
+type SenderConfig struct {
 	Address        string `env:"SERVER_ADDRESS" envDefault:"localhost:8080"`
-	PollInterval   int    `env:"POLL_INTERVAL" envDefault:"10"`
-	ReportInterval int    `env:"REPORT_INTERVAL" envDefault:"2"`
+	ReportInterval int    `env:"REPORT_INTERVAL" envDefault:"10"`
 }
 
 func LoadServerConfig() (*ServerConfig, error) {
@@ -44,11 +48,11 @@ func ServerFlagConfig() (*ServerConfig, error) {
 	}, nil
 }
 
-func LoadAgentConfig() (*AgentConfig, error) {
+func LoadAgentConfig() (*PollerConfig, error) {
 
 	_ = godotenv.Load(".env.local")
 
-	var cfg AgentConfig
+	var cfg PollerConfig
 	err := env.Parse(&cfg)
 
 	if err != nil {
@@ -58,20 +62,25 @@ func LoadAgentConfig() (*AgentConfig, error) {
 	return &cfg, nil
 }
 
-func AgentFlagConfig() (*AgentConfig, error) {
+func AgentFlagConfig() (*PollerConfig, *SenderConfig, error) {
 
 	agentAddress := flag.String("a", "localhost:8080", "server address")
 	reportInterval := flag.String("r", "10", "report interval ")
 	pollInterval := flag.String("p", "2", "poll interval ")
 
-	report, _ := strconv.ParseInt(*reportInterval, 10, 64)
-	poll, _ := strconv.ParseInt(*pollInterval, 10, 64)
-
 	flag.Parse()
 
-	return &AgentConfig{
+	report, errReportParse := strconv.ParseInt(*reportInterval, 10, 64)
+	poll, errPollParse := strconv.ParseInt(*pollInterval, 10, 64)
+
+	if err := errors.Join(errPollParse, errReportParse); err != nil {
+		return nil, nil, err
+	}
+
+	return &PollerConfig{
+		PollInterval: int(poll),
+	}, &SenderConfig{
 		Address:        *agentAddress,
-		PollInterval:   int(poll),
 		ReportInterval: int(report),
 	}, nil
 

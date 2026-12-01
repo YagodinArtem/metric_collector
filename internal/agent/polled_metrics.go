@@ -15,9 +15,11 @@ type PolledMetric struct {
 }
 
 var PolledMetricList = []PolledMetric{
+	{models.Gauge, "Alloc", RuntimeSource},
 	{models.Gauge, "BuckHashSys", RuntimeSource},
 	{models.Gauge, "Frees", RuntimeSource},
 	{models.Gauge, "GCCPUFraction", RuntimeSource},
+	{models.Gauge, "GCSys", RuntimeSource},
 	{models.Gauge, "HeapAlloc", RuntimeSource},
 	{models.Gauge, "HeapIdle", RuntimeSource},
 	{models.Gauge, "HeapInuse", RuntimeSource},

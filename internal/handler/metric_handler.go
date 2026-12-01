@@ -48,7 +48,7 @@ func NewMetricHandler(mss MetricStorageService[models.Metrics, string]) *MetricH
 func (h *MetricHandler) MetricRequestHandler(writer http.ResponseWriter, request *http.Request) {
 
 	if request.Method != http.MethodPost {
-		slog.Error("unhandled request method", "method", request.Method)
+		slog.Debug("unhandled request method", "method", request.Method)
 		writer.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}
@@ -56,7 +56,7 @@ func (h *MetricHandler) MetricRequestHandler(writer http.ResponseWriter, request
 	metricName := chi.URLParam(request, models.MetricNameKey)
 
 	if metricName == "" {
-		slog.Error("metric name not given")
+		slog.Debug("metric name not given")
 		writer.WriteHeader(http.StatusNotFound)
 		return
 	}
@@ -65,13 +65,13 @@ func (h *MetricHandler) MetricRequestHandler(writer http.ResponseWriter, request
 	metricVal := chi.URLParam(request, models.MetricValueKey)
 
 	if !models.MetricTypeIsCorrect(metricType) {
-		slog.Error("metric type is incorrect", "given type", metricType)
+		slog.Debug("metric type is incorrect", "given type", metricType)
 		writer.WriteHeader(http.StatusBadRequest)
 		return
 	}
 
 	if !models.MetricValIsSupported(metricVal, metricType) {
-		slog.Error("metric val is incorrect", "given val", metricVal)
+		slog.Debug("metric val is incorrect", "given val", metricVal)
 		writer.WriteHeader(http.StatusBadRequest)
 		return
 	}
@@ -89,8 +89,9 @@ func (h *MetricHandler) MetricRequestHandler(writer http.ResponseWriter, request
 	updatedMetric, err := h.mss.SaveNewMetric(&metric)
 
 	if err != nil {
+		slog.Error("metric saving error", "error", err)
 		writer.WriteHeader(http.StatusInternalServerError)
-		_, _ = writer.Write([]byte("unable to save data"))
+		_, _ = writer.Write([]byte(http.StatusText(http.StatusInternalServerError)))
 		return
 	}
 
@@ -106,7 +107,13 @@ func (h *MetricHandler) MetricRequestHandler(writer http.ResponseWriter, request
 
 func (h *MetricHandler) AllMetricsListHTML(writer http.ResponseWriter, _ *http.Request) {
 
-	allMetrics, _ := h.mss.FindAll()
+	allMetrics, err := h.mss.FindAll()
+
+	if err != nil {
+		writer.WriteHeader(http.StatusInternalServerError)
+		_, _ = writer.Write([]byte(http.StatusText(http.StatusInternalServerError)))
+		return
+	}
 
 	sort.Slice(allMetrics, func(i, j int) bool {
 		return allMetrics[i].ID < allMetrics[j].ID
@@ -126,14 +133,14 @@ func (h *MetricHandler) AllMetricsListHTML(writer http.ResponseWriter, _ *http.R
 		jsonList = append(jsonList, string(marshal))
 
 	}
-
-	err := tmpl.Execute(writer, jsonList)
-
 	writer.Header().Set(HeaderContentTypeKey, ContentTypeTextHTMLVal)
+
+	err = tmpl.Execute(writer, jsonList)
 
 	if err != nil {
 		slog.Error("error write html page", "error ", err)
-		http.Error(writer, err.Error(), http.StatusInternalServerError)
+
+		_, _ = writer.Write([]byte(http.StatusText(http.StatusInternalServerError)))
 	}
 }
 
@@ -141,14 +148,31 @@ func (h *MetricHandler) GetSingleMetric(writer http.ResponseWriter, request *htt
 
 	id := chi.URLParam(request, models.MetricNameKey)
 
-	metric, _ := h.mss.FindByID(id)
+	metric, err := h.mss.FindByID(id)
+
+	if err != nil {
+		http.Error(writer, "", http.StatusInternalServerError)
+		return
+	}
 
 	if metric == nil {
 		http.NotFound(writer, request)
 		return
 	}
 
-	metricVal, _ := models.MetricValToStr(metric)
+	metricType := chi.URLParam(request, models.MetricTypeKey)
+
+	if metric.MType != metricType {
+		http.NotFound(writer, request)
+		return
+	}
+
+	metricVal, err := models.MetricValToStr(metric)
+
+	if err != nil {
+		http.Error(writer, "", http.StatusInternalServerError)
+		return
+	}
 
 	writer.Header().Set(HeaderContentTypeKey, ContentTypeTextPlainVal)
 	_, _ = writer.Write([]byte(metricVal))

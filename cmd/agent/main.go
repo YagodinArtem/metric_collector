@@ -25,9 +25,9 @@ func main() {
 
 func runAgent() error {
 
-	cfg, configLoadErr := config.AgentFlagConfig()
+	pollerCfg, senderCfg, configLoadErr := config.AgentFlagConfig()
 
-	if cfg == nil || configLoadErr != nil {
+	if pollerCfg == nil || senderCfg == nil || configLoadErr != nil {
 		return fmt.Errorf("agent config loading error: %w", configLoadErr)
 	}
 
@@ -36,8 +36,8 @@ func runAgent() error {
 
 	storage := repository.NewMemStorage()
 	mss := service.NewMemStorageMetricStorageService(storage)
-	poller := agent.NewPoller(cfg.PollInterval, mss)
-	sender := agent.NewSender(cfg.ReportInterval, cfg.Address, mss)
+	poller := agent.NewPoller(pollerCfg, mss)
+	sender := agent.NewSender(senderCfg, mss)
 
 	slog.Info("agent is running")
 

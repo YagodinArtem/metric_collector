@@ -14,4 +14,6 @@ type Repository[TYPE any, ID any] interface {
 	Update(*TYPE) (bool, error)
 
 	DeleteByID(ID) (bool, error)
+
+	WithTx(fn func(tx Repository[TYPE, ID]) error) error
 }

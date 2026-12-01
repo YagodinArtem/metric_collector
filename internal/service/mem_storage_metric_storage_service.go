@@ -2,14 +2,12 @@ package service
 
 import (
 	"errors"
-	"sync"
 
 	models "github.com/YagodinArtem/metric_collector.git/internal/model"
 )
 
 type MemStorageMetricStorageService struct {
 	repo Repository[models.Metrics, string]
-	lock sync.RWMutex
 }
 
 func NewMemStorageMetricStorageService(repo Repository[models.Metrics, string]) *MemStorageMetricStorageService {
@@ -19,47 +17,49 @@ func NewMemStorageMetricStorageService(repo Repository[models.Metrics, string]) 
 }
 
 func (m *MemStorageMetricStorageService) SaveNewMetric(metric *models.Metrics) (*models.Metrics, error) {
+	var result *models.Metrics
 
-	m.lock.Lock()
-	defer m.lock.Unlock()
-
-	existMetric, err := m.repo.FindByID(metric.ID)
-
-	if err != nil {
-		return nil, err
-	}
-
-	if existMetric == nil {
-		_, err := m.repo.Save(metric)
-
+	err := m.repo.WithTx(func(tx Repository[models.Metrics, string]) error {
+		existMetric, err := tx.FindByID(metric.ID)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		return metric, err
-	}
 
-	if existMetric.MType != metric.MType {
-		return nil, errors.New("metric exist, but type is differ, change metric ID")
-	}
+		if existMetric == nil {
+			_, err := tx.Save(metric)
+			if err != nil {
+				return err
+			}
+			result = metric
+			return nil
+		}
 
-	switch existMetric.MType {
-	case models.Counter:
+		if existMetric.MType != metric.MType {
+			return errors.New("metric exist, but type is differ, change metric ID")
+		}
 
-		delta := *metric.Delta + *existMetric.Delta
-		existMetric.Delta = &delta
+		switch existMetric.MType {
+		case models.Counter:
+			delta := *metric.Delta + *existMetric.Delta
+			existMetric.Delta = &delta
+		case models.Gauge:
+			existMetric.Value = metric.Value
+		}
 
-	case models.Gauge:
-		existMetric.Value = metric.Value
-	}
+		_, err = tx.Update(existMetric)
+		if err != nil {
+			return err
+		}
 
-	_, err = m.repo.Update(existMetric)
+		result = existMetric
+		return nil
+	})
 
 	if err != nil {
 		return nil, err
 	}
 
-	return existMetric, nil
-
+	return result, nil
 }
 
 func (m *MemStorageMetricStorageService) FindByID(id string) (*models.Metrics, error) {
