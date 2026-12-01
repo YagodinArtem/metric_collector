@@ -8,15 +8,15 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-func BuildMemStorageService() service.MetricStorageService[models.Metrics, string] {
+func BuildMemStorageService() handler.MetricStorageService[models.Metrics, string] {
 	return service.NewMemStorageMetricStorageService(BuildMemStorage())
 }
 
-func BuildMemStorage() repository.Repository[models.Metrics, string] {
+func BuildMemStorage() service.Repository[models.Metrics, string] {
 	return repository.NewMemStorage()
 }
 
-func BuildRouter(mss service.MetricStorageService[models.Metrics, string]) chi.Router {
+func BuildRouter(mss handler.MetricStorageService[models.Metrics, string]) chi.Router {
 	router := chi.NewRouter()
 
 	postMetricPattern := "/update/{type}/{name}/{value}"

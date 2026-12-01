@@ -5,25 +5,14 @@ import (
 	"sync"
 
 	models "github.com/YagodinArtem/metric_collector.git/internal/model"
-	"github.com/YagodinArtem/metric_collector.git/internal/repository"
 )
 
-type MetricStorageService[TYPE any, ID any] interface {
-	SaveNewMetric(metric *TYPE) (*models.Metrics, error)
-
-	Delete(metric *TYPE) (bool, error)
-
-	FindByID(ID) (*TYPE, error)
-
-	FindAll() ([]TYPE, error)
-}
-
 type MemStorageMetricStorageService struct {
-	repo repository.Repository[models.Metrics, string]
+	repo Repository[models.Metrics, string]
 	lock sync.RWMutex
 }
 
-func NewMemStorageMetricStorageService(repo repository.Repository[models.Metrics, string]) *MemStorageMetricStorageService {
+func NewMemStorageMetricStorageService(repo Repository[models.Metrics, string]) *MemStorageMetricStorageService {
 	return &MemStorageMetricStorageService{
 		repo: repo,
 	}
@@ -34,7 +23,11 @@ func (m *MemStorageMetricStorageService) SaveNewMetric(metric *models.Metrics) (
 	m.lock.Lock()
 	defer m.lock.Unlock()
 
-	existMetric, _ := m.repo.FindByID(metric.ID)
+	existMetric, err := m.repo.FindByID(metric.ID)
+
+	if err != nil {
+		return nil, err
+	}
 
 	if existMetric == nil {
 		_, err := m.repo.Save(metric)
@@ -59,7 +52,7 @@ func (m *MemStorageMetricStorageService) SaveNewMetric(metric *models.Metrics) (
 		existMetric.Value = metric.Value
 	}
 
-	_, err := m.repo.Update(existMetric)
+	_, err = m.repo.Update(existMetric)
 
 	if err != nil {
 		return nil, err

@@ -20,10 +20,16 @@ func NewMemStorage() *MemStorage {
 
 func (s *MemStorage) SaveOrUpdate(t *models.Metrics) (bool, error) {
 
+	s.lock.Lock()
+	defer s.lock.Unlock()
 	if _, exists := s.storage[t.ID]; exists {
-		return s.Update(t)
+		s.storage[t.ID] = t
+		return true, nil
 	}
-	return s.Save(t)
+
+	s.storage[t.ID] = t
+
+	return true, nil
 }
 
 func (s *MemStorage) Save(t *models.Metrics) (bool, error) {
@@ -115,8 +121,4 @@ func (s *MemStorage) DeleteByID(id string) (bool, error) {
 	delete(s.storage, id)
 	return true, nil
 
-}
-
-func (*MemStorage) DeleteAll() (bool, error) {
-	panic("implement me")
 }

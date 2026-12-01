@@ -16,7 +16,7 @@ func main() {
 	err := runAgent()
 
 	if err != nil {
-		panic(err)
+		slog.Error("startup critical error", "error", err)
 	}
 
 	slog.Info("agent is stopped")
@@ -28,7 +28,7 @@ func runAgent() error {
 	cfg, configLoadErr := config.AgentFlagConfig()
 
 	if cfg == nil || configLoadErr != nil {
-		return fmt.Errorf("agent config loading error: %s", configLoadErr)
+		return fmt.Errorf("agent config loading error: %w", configLoadErr)
 	}
 
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))

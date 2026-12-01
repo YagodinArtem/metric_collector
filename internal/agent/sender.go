@@ -8,7 +8,6 @@ import (
 
 	"github.com/YagodinArtem/metric_collector.git/internal/handler"
 	models "github.com/YagodinArtem/metric_collector.git/internal/model"
-	"github.com/YagodinArtem/metric_collector.git/internal/service"
 )
 
 const metricUpdateURLTemplate = "http://%s/update/%s/%s/%s"
@@ -20,13 +19,13 @@ type Sender interface {
 type DefaultSender struct {
 	interval time.Duration
 	address  string
-	mss      service.MetricStorageService[models.Metrics, string]
+	mss      handler.MetricStorageService[models.Metrics, string]
 	client   http.Client
 }
 
 func NewSender(sendIntervalSec int,
 	address string,
-	mss service.MetricStorageService[models.Metrics, string]) Sender {
+	mss handler.MetricStorageService[models.Metrics, string]) Sender {
 
 	client := http.Client{
 		Timeout: time.Second * 5,

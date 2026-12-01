@@ -1,4 +1,4 @@
-package repository
+package service
 
 type Repository[TYPE any, ID any] interface {
 	SaveOrUpdate(*TYPE) (bool, error)
@@ -14,6 +14,4 @@ type Repository[TYPE any, ID any] interface {
 	Update(*TYPE) (bool, error)
 
 	DeleteByID(ID) (bool, error)
-
-	DeleteAll() (bool, error)
 }

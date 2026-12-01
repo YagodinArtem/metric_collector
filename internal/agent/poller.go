@@ -5,8 +5,8 @@ import (
 	"runtime"
 	"time"
 
+	"github.com/YagodinArtem/metric_collector.git/internal/handler"
 	models "github.com/YagodinArtem/metric_collector.git/internal/model"
-	"github.com/YagodinArtem/metric_collector.git/internal/service"
 )
 
 const (
@@ -28,13 +28,13 @@ var randomMetricGetter = RandomMetricGetter{}
 
 type DefaultMetricsPoller struct {
 	pollInterval time.Duration
-	mss          service.MetricStorageService[models.Metrics, string]
+	mss          handler.MetricStorageService[models.Metrics, string]
 	polledList   []PolledMetric
 }
 
 func NewPoller(
 	pollIntervalSec int,
-	mss service.MetricStorageService[models.Metrics, string]) Poller {
+	mss handler.MetricStorageService[models.Metrics, string]) Poller {
 
 	return &DefaultMetricsPoller{
 		pollInterval: time.Duration(pollIntervalSec) * time.Second,

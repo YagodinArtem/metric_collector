@@ -8,7 +8,6 @@ import (
 	"sort"
 
 	models "github.com/YagodinArtem/metric_collector.git/internal/model"
-	"github.com/YagodinArtem/metric_collector.git/internal/service"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -37,10 +36,10 @@ const (
 var tmpl = template.Must(template.New("metrics").Parse(htmlTemplate))
 
 type MetricHandler struct {
-	mss service.MetricStorageService[models.Metrics, string]
+	mss MetricStorageService[models.Metrics, string]
 }
 
-func NewMetricHandler(mss service.MetricStorageService[models.Metrics, string]) *MetricHandler {
+func NewMetricHandler(mss MetricStorageService[models.Metrics, string]) *MetricHandler {
 	return &MetricHandler{
 		mss: mss,
 	}
