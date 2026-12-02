@@ -15,5 +15,5 @@ type Repository[TYPE any, ID any] interface {
 
 	DeleteByID(ID) (bool, error)
 
-	WithTx(fn func(tx Repository[TYPE, ID]) error) error
+	UpdateAtomic(id ID, updateRulesFn func(existing *TYPE) (*TYPE, error)) (*TYPE, error)
 }

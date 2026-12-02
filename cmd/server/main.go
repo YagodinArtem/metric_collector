@@ -14,6 +14,7 @@ func main() {
 	err := RunServer()
 	if err != nil {
 		slog.Error("startup critical error", "error", err)
+		os.Exit(1)
 	}
 }
 

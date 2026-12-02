@@ -17,6 +17,7 @@ func main() {
 
 	if err != nil {
 		slog.Error("startup critical error", "error", err)
+		os.Exit(1)
 	}
 
 	slog.Info("agent is stopped")

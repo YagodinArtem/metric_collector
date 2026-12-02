@@ -17,49 +17,39 @@ func NewMemStorageMetricStorageService(repo Repository[models.Metrics, string]) 
 }
 
 func (m *MemStorageMetricStorageService) SaveNewMetric(metric *models.Metrics) (*models.Metrics, error) {
-	var result *models.Metrics
 
-	err := m.repo.WithTx(func(tx Repository[models.Metrics, string]) error {
-		existMetric, err := tx.FindByID(metric.ID)
-		if err != nil {
-			return err
-		}
+	return m.repo.UpdateAtomic(metric.ID, func(existMetric *models.Metrics) (*models.Metrics, error) {
 
 		if existMetric == nil {
-			_, err := tx.Save(metric)
-			if err != nil {
-				return err
-			}
-			result = metric
-			return nil
+			return metric, nil
 		}
 
 		if existMetric.MType != metric.MType {
-			return errors.New("metric exist, but type is differ, change metric ID")
+			return nil, errors.New("metric exist, but type is differ, change metric ID")
 		}
 
 		switch existMetric.MType {
 		case models.Counter:
-			delta := *metric.Delta + *existMetric.Delta
+			if metric.Delta == nil {
+				return nil, errors.New("counter metric delta is nil")
+			}
+			var currentDelta int64
+			if existMetric.Delta != nil {
+				currentDelta = *existMetric.Delta
+			}
+			delta := *metric.Delta + currentDelta
 			existMetric.Delta = &delta
+
 		case models.Gauge:
-			existMetric.Value = metric.Value
+			if metric.Value == nil {
+				return nil, errors.New("gauge metric value is nil")
+			}
+			val := *metric.Value
+			existMetric.Value = &val
 		}
 
-		_, err = tx.Update(existMetric)
-		if err != nil {
-			return err
-		}
-
-		result = existMetric
-		return nil
+		return existMetric, nil
 	})
-
-	if err != nil {
-		return nil, err
-	}
-
-	return result, nil
 }
 
 func (m *MemStorageMetricStorageService) FindByID(id string) (*models.Metrics, error) {
@@ -72,7 +62,11 @@ func (m *MemStorageMetricStorageService) FindAll() ([]models.Metrics, error) {
 
 func (m *MemStorageMetricStorageService) Delete(metric *models.Metrics) (bool, error) {
 
-	savedMetric, _ := m.repo.FindByID(metric.ID)
+	savedMetric, err := m.repo.FindByID(metric.ID)
+
+	if err != nil {
+		return false, err
+	}
 
 	if savedMetric == nil {
 		return false, nil

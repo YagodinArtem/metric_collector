@@ -5,13 +5,11 @@ import (
 	"sync"
 
 	models "github.com/YagodinArtem/metric_collector.git/internal/model"
-	"github.com/YagodinArtem/metric_collector.git/internal/service"
 )
 
 type MemStorage struct {
 	lock    sync.RWMutex
 	storage map[string]*models.Metrics
-	isTx    bool
 }
 
 func NewMemStorage() *MemStorage {
@@ -20,29 +18,17 @@ func NewMemStorage() *MemStorage {
 	}
 }
 
-func (s *MemStorage) SaveOrUpdate(t *models.Metrics) (bool, error) {
+func (s *MemStorage) SaveOrUpdate(metric *models.Metrics) (bool, error) {
+	s.lock.Lock()
+	defer s.lock.Unlock()
 
-	if !s.isTx {
-		s.lock.Lock()
-		defer s.lock.Unlock()
-	}
-
-	if _, exists := s.storage[t.ID]; exists {
-		s.storage[t.ID] = t
-		return true, nil
-	}
-
-	s.storage[t.ID] = t
-
-	return true, nil
+	return s.saveOrUpdate(metric), nil
 }
 
 func (s *MemStorage) Save(t *models.Metrics) (bool, error) {
 
-	if !s.isTx {
-		s.lock.Lock()
-		defer s.lock.Unlock()
-	}
+	s.lock.Lock()
+	defer s.lock.Unlock()
 
 	if _, exists := s.storage[t.ID]; exists {
 		return false, errors.New("metric already exists")
@@ -54,10 +40,8 @@ func (s *MemStorage) Save(t *models.Metrics) (bool, error) {
 }
 
 func (s *MemStorage) SaveAll(metrics []models.Metrics) error {
-	if !s.isTx {
-		s.lock.Lock()
-		defer s.lock.Unlock()
-	}
+	s.lock.Lock()
+	defer s.lock.Unlock()
 
 	for _, metric := range metrics {
 		if _, exists := s.storage[metric.ID]; exists {
@@ -73,28 +57,16 @@ func (s *MemStorage) SaveAll(metrics []models.Metrics) error {
 }
 
 func (s *MemStorage) FindByID(id string) (*models.Metrics, error) {
+	s.lock.Lock()
+	defer s.lock.Unlock()
 
-	if !s.isTx {
-		s.lock.RLock()
-		defer s.lock.RUnlock()
-	}
-
-	metric, exist := s.storage[id]
-
-	if exist {
-		return metric, nil
-	}
-
-	return nil, nil
-
+	return s.findByID(id), nil
 }
 
 func (s *MemStorage) FindAll() ([]models.Metrics, error) {
 
-	if !s.isTx {
-		s.lock.RLock()
-		defer s.lock.RUnlock()
-	}
+	s.lock.RLock()
+	defer s.lock.RUnlock()
 
 	result := make([]models.Metrics, 0, len(s.storage))
 
@@ -108,10 +80,8 @@ func (s *MemStorage) FindAll() ([]models.Metrics, error) {
 
 func (s *MemStorage) Update(t *models.Metrics) (bool, error) {
 
-	if !s.isTx {
-		s.lock.Lock()
-		defer s.lock.Unlock()
-	}
+	s.lock.Lock()
+	defer s.lock.Unlock()
 
 	if t == nil {
 		return false, errors.New("metric is nil")
@@ -127,10 +97,8 @@ func (s *MemStorage) Update(t *models.Metrics) (bool, error) {
 
 func (s *MemStorage) DeleteByID(id string) (bool, error) {
 
-	if !s.isTx {
-		s.lock.Lock()
-		defer s.lock.Unlock()
-	}
+	s.lock.Lock()
+	defer s.lock.Unlock()
 
 	if _, exists := s.storage[id]; !exists {
 		return false, errors.New("metric not exists")
@@ -141,20 +109,52 @@ func (s *MemStorage) DeleteByID(id string) (bool, error) {
 
 }
 
-func (s *MemStorage) WithTx(fn func(tx service.Repository[models.Metrics, string]) error) error {
-
-	if s.isTx {
-		return fn(s)
-	}
-
+func (s *MemStorage) UpdateAtomic(id string, updateRulesFn func(existing *models.Metrics) (*models.Metrics, error)) (*models.Metrics, error) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
 
-	txRepo := &MemStorage{
-		storage: s.storage,
-		isTx:    true,
+	current := s.findByID(id)
+
+	updated, err := updateRulesFn(current)
+	if err != nil {
+		return nil, err
 	}
 
-	return fn(txRepo)
+	if updated != nil {
+		s.saveOrUpdate(updated)
+	}
+
+	return cloneMetric(updated), nil
 }
 
+func (s *MemStorage) saveOrUpdate(metric *models.Metrics) bool {
+	if metric == nil {
+		return false
+	}
+	s.storage[metric.ID] = cloneMetric(metric)
+	return true
+}
+
+func (s *MemStorage) findByID(id string) *models.Metrics {
+	m, ok := s.storage[id]
+	if !ok {
+		return nil
+	}
+	return cloneMetric(m)
+}
+
+func cloneMetric(m *models.Metrics) *models.Metrics {
+	if m == nil {
+		return nil
+	}
+	copied := *m
+	if m.Delta != nil {
+		d := *m.Delta
+		copied.Delta = &d
+	}
+	if m.Value != nil {
+		v := *m.Value
+		copied.Value = &v
+	}
+	return &copied
+}

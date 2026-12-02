@@ -12,7 +12,7 @@ func BuildMemStorageService() handler.MetricStorageService[models.Metrics, strin
 	return service.NewMemStorageMetricStorageService(BuildMemStorage())
 }
 
-func BuildMemStorage() service.Repository[models.Metrics, string] {
+func BuildMemStorage() *repository.MemStorage {
 	return repository.NewMemStorage()
 }
 

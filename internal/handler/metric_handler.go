@@ -151,11 +151,13 @@ func (h *MetricHandler) GetSingleMetric(writer http.ResponseWriter, request *htt
 	metric, err := h.mss.FindByID(id)
 
 	if err != nil {
+		slog.Error("metric find error", "error", err)
 		http.Error(writer, "", http.StatusInternalServerError)
 		return
 	}
 
 	if metric == nil {
+		slog.Error("metric is nil error", "metric", id)
 		http.NotFound(writer, request)
 		return
 	}
@@ -163,6 +165,7 @@ func (h *MetricHandler) GetSingleMetric(writer http.ResponseWriter, request *htt
 	metricType := chi.URLParam(request, models.MetricTypeKey)
 
 	if metric.MType != metricType {
+		slog.Error("requested metric type does not match to saved", "requested metric type", metricType)
 		http.NotFound(writer, request)
 		return
 	}
@@ -170,6 +173,7 @@ func (h *MetricHandler) GetSingleMetric(writer http.ResponseWriter, request *htt
 	metricVal, err := models.MetricValToStr(metric)
 
 	if err != nil {
+		slog.Error("metric val conversion error", "error", err)
 		http.Error(writer, "", http.StatusInternalServerError)
 		return
 	}
