@@ -2,13 +2,13 @@ package agent
 
 import (
 	"fmt"
-	"log/slog"
 	"net/http"
 	"time"
 
 	"github.com/YagodinArtem/metric_collector.git/internal/config"
 	"github.com/YagodinArtem/metric_collector.git/internal/handler"
 	models "github.com/YagodinArtem/metric_collector.git/internal/model"
+	"go.uber.org/zap"
 )
 
 const metricUpdateURLTemplate = "http://%s/update/%s/%s/%s"
@@ -57,7 +57,7 @@ func (d DefaultSender) send() {
 		valStr, err := models.MetricValToStr(&m)
 
 		if err != nil {
-			slog.Error("metric val is nil", "metric", m)
+			zap.S().Error("metric val is nil", "metric", m)
 			continue
 		}
 
@@ -66,9 +66,9 @@ func (d DefaultSender) send() {
 		post, err := d.client.Post(url, handler.ContentTypeTextPlainVal, nil)
 
 		if err != nil {
-			slog.Error("metric POST error", "error", err)
+			zap.S().Error("metric POST error", "error", err)
 		} else {
-			slog.Info("metric POST result", "metric", m, "response code", post.StatusCode)
+			zap.S().Infow("metric POST result", "metric", m, "response code", post.StatusCode)
 			_ = post.Body.Close()
 			d.postHandle(&m)
 		}
