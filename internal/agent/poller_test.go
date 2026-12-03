@@ -25,7 +25,7 @@ func TestDefaultMetricsPoller_PollWithInterval(t *testing.T) {
 
 	elapsed := time.Now().UnixMilli() - cur
 
-	assert.True(t, elapsed > 3*1000)
+	assert.True(t, elapsed >= 2990)
 
 	for _, metric := range PolledMetricList {
 

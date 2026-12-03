@@ -20,7 +20,7 @@ func main() {
 
 func RunServer() error {
 
-	cfg, configLoadErr := config.ServerFlagConfig()
+	cfg, configLoadErr := config.BuildServerConfig()
 
 	if cfg == nil || configLoadErr != nil {
 		return fmt.Errorf("server config loading error: %w", configLoadErr)
@@ -31,7 +31,7 @@ func RunServer() error {
 
 	router := internal.BuildRouter(internal.BuildMemStorageService())
 
-	slog.Info("server is running")
+	slog.Info("server is running on", "address", cfg.Address)
 	err := http.ListenAndServe(cfg.Address, router)
 
 	if err != nil {
