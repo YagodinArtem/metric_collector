@@ -26,6 +26,9 @@ func (s *MemStorage) SaveOrUpdate(metric *models.Metrics) (bool, error) {
 }
 
 func (s *MemStorage) Save(t *models.Metrics) (bool, error) {
+	if t == nil {
+		return false, errors.New("metric is nil")
+	}
 
 	s.lock.Lock()
 	defer s.lock.Unlock()
@@ -34,8 +37,7 @@ func (s *MemStorage) Save(t *models.Metrics) (bool, error) {
 		return false, errors.New("metric already exists")
 	}
 
-	s.storage[t.ID] = t
-
+	s.storage[t.ID] = cloneMetric(t)
 	return true, nil
 }
 
@@ -50,7 +52,7 @@ func (s *MemStorage) SaveAll(metrics []models.Metrics) error {
 	}
 
 	for i := range metrics {
-		s.storage[metrics[i].ID] = &metrics[i]
+		s.storage[metrics[i].ID] = cloneMetric(&metrics[i])
 	}
 
 	return nil
@@ -64,35 +66,34 @@ func (s *MemStorage) FindByID(id string) (*models.Metrics, error) {
 }
 
 func (s *MemStorage) FindAll() ([]models.Metrics, error) {
-
-	s.lock.RLock()
-	defer s.lock.RUnlock()
+	s.lock.Lock()
+	defer s.lock.Unlock()
 
 	result := make([]models.Metrics, 0, len(s.storage))
-
-	for _, metrics := range s.storage {
-		result = append(result, *metrics)
+	for _, m := range s.storage {
+		cloned := cloneMetric(m)
+		if cloned != nil {
+			result = append(result, *cloned)
+		}
 	}
 
 	return result, nil
-
 }
 
 func (s *MemStorage) Update(t *models.Metrics) (bool, error) {
+	if t == nil {
+		return false, errors.New("metric is nil")
+	}
 
 	s.lock.Lock()
 	defer s.lock.Unlock()
 
-	if t == nil {
-		return false, errors.New("metric is nil")
-	}
 	if _, exists := s.storage[t.ID]; !exists {
-		return false, errors.New("metric not found by id")
+		return false, errors.New("metric not found")
 	}
 
-	s.storage[t.ID] = t
+	s.storage[t.ID] = cloneMetric(t)
 	return true, nil
-
 }
 
 func (s *MemStorage) DeleteByID(id string) (bool, error) {
