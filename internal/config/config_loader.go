@@ -3,10 +3,10 @@ package config
 import (
 	"errors"
 	"flag"
-	"log/slog"
 	"strconv"
 
 	"github.com/caarlos0/env/v11"
+	"go.uber.org/zap"
 )
 
 type ServerConfig struct {
@@ -33,7 +33,7 @@ func BuildServerConfig() (*ServerConfig, error) {
 	}
 
 	if cfgParseError := env.Parse(serverCfg); cfgParseError != nil {
-		slog.Error("server env variables parsing error", "error", cfgParseError)
+		zap.S().Error("server env variables parsing error", "error", cfgParseError)
 		return nil, cfgParseError
 	}
 
@@ -65,12 +65,12 @@ func BuildAgentConfig() (*PollerConfig, *SenderConfig, error) {
 	}
 
 	if cfgParseError := env.Parse(pollerCfg); cfgParseError != nil {
-		slog.Error("poller env variables parsing error", "error", cfgParseError)
+		zap.S().Error("poller env variables parsing error", "error", cfgParseError)
 		return nil, nil, cfgParseError
 	}
 
 	if cfgParseError := env.Parse(senderCfg); cfgParseError != nil {
-		slog.Error("sender env variables parsing error", "error", cfgParseError)
+		zap.S().Error("sender env variables parsing error", "error", cfgParseError)
 		return nil, nil, cfgParseError
 	}
 
