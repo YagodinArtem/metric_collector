@@ -26,7 +26,7 @@ func main() {
 
 func runAgent() error {
 
-	pollerCfg, senderCfg, configLoadErr := config.AgentFlagConfig()
+	pollerCfg, senderCfg, configLoadErr := config.BuildAgentConfig()
 
 	if pollerCfg == nil || senderCfg == nil || configLoadErr != nil {
 		return fmt.Errorf("agent config loading error: %w", configLoadErr)
@@ -40,7 +40,7 @@ func runAgent() error {
 	poller := agent.NewPoller(pollerCfg, mss)
 	sender := agent.NewSender(senderCfg, mss)
 
-	slog.Info("agent is running")
+	slog.Info("agent is running", "with poller cfg", pollerCfg, "with sender cfg", senderCfg)
 
 	go poller.InfinityPoll()
 	sender.SendWithInterval()
