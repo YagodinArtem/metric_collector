@@ -98,7 +98,7 @@ func (p DefaultMetricsPoller) poll() {
 				_, err := p.mss.SaveNewMetric(metricToSave)
 
 				if err != nil {
-					zap.S().Error("error during saving new metric", "error", err)
+					zap.S().Errorw("error during saving new metric", "error", err)
 				}
 			}
 
@@ -118,7 +118,7 @@ func (p DefaultMetricsPoller) poll() {
 				_, err := p.mss.SaveNewMetric(metricToSave)
 
 				if err != nil {
-					zap.S().Error("error during saving new metric", "error", err)
+					zap.S().Errorw("error during saving new metric", "error", err)
 				}
 			}
 
