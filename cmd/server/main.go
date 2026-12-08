@@ -23,9 +23,9 @@ func main() {
 func RunServer() error {
 
 	loggerCfg := zap.NewProductionConfig()
-	loggerCfg.Encoding = "console"                                         // Вместо сплошного JSON выведет аккуратные колонки с цветом
-	loggerCfg.EncoderConfig.EncodeTime = zapcore.ISO8601TimeEncoder        // Нормальная дата вместо Unix timestamp
-	loggerCfg.EncoderConfig.EncodeLevel = zapcore.CapitalColorLevelEncoder // Цветной INFO / ERROR
+	loggerCfg.Encoding = "console"
+	loggerCfg.EncoderConfig.EncodeTime = zapcore.ISO8601TimeEncoder
+	loggerCfg.EncoderConfig.EncodeLevel = zapcore.CapitalColorLevelEncoder
 	loggerCfg.Level = zap.NewAtomicLevelAt(zap.InfoLevel)
 
 	logger, err := loggerCfg.Build()
@@ -48,11 +48,11 @@ func RunServer() error {
 		zap.S().Fatal("unable to build router, fatal", "error", err)
 	}
 
-	zap.S().Info("server is running on ", "address ", cfg.Address)
+	zap.S().Infow("server is running on ", "address ", cfg.Address)
 	err = http.ListenAndServe(cfg.Address, router)
 
 	if err != nil {
-		zap.S().Error("error caught when running server", "error", err)
+		zap.S().Errorw("error caught when running server", "error", err)
 		return err
 	}
 

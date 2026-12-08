@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/YagodinArtem/metric_collector.git/internal"
-	"github.com/YagodinArtem/metric_collector.git/internal/handler"
+	models "github.com/YagodinArtem/metric_collector.git/internal/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -75,7 +75,7 @@ func TestMetricHandler_MetricRequestHandler(t *testing.T) {
 			writer := httptest.NewRecorder()
 
 			if tt.header {
-				request.Header.Set(handler.HeaderContentTypeKey, handler.ContentTypeTextPlainVal)
+				request.Header.Set(models.HeaderContentTypeKey, models.ContentTypeTextPlainVal)
 			}
 
 			mux.ServeHTTP(writer, request)
@@ -117,7 +117,7 @@ func TestMetricHandler_Saving(t *testing.T) {
 
 	for _, url := range requests {
 		req := httptest.NewRequest(http.MethodPost, url, nil)
-		req.Header.Set(handler.HeaderContentTypeKey, handler.ContentTypeTextPlainVal)
+		req.Header.Set(models.HeaderContentTypeKey, models.ContentTypeTextPlainVal)
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, req)
 	}
@@ -141,7 +141,7 @@ func TestMetricHandler_GetSingleMetric(t *testing.T) {
 	mux, _ := internal.BuildRouter(service)
 
 	req := httptest.NewRequest(http.MethodPost, "/update/gauge/test_gauge/64.0", nil)
-	req.Header.Set(handler.HeaderContentTypeKey, handler.ContentTypeTextPlainVal)
+	req.Header.Set(models.HeaderContentTypeKey, models.ContentTypeTextPlainVal)
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, req)
 
@@ -169,7 +169,7 @@ func TestMetricHandler_AllMetricsListHTML(t *testing.T) {
 	mux, _ := internal.BuildRouter(service)
 
 	req := httptest.NewRequest(http.MethodPost, "/update/gauge/test_gauge/64.0", nil)
-	req.Header.Set(handler.HeaderContentTypeKey, handler.ContentTypeTextPlainVal)
+	req.Header.Set(models.HeaderContentTypeKey, models.ContentTypeTextPlainVal)
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, req)
 

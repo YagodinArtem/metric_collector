@@ -22,6 +22,8 @@ func BuildRouter(mss handler.MetricStorageService[models.Metrics, string]) (chi.
 
 	router.Use(middleware.WithLog)
 
+	postMetricJSONPattern := "/update"
+	postMetricValuePattern := "/value"
 	postMetricPattern := "/update/{type}/{name}/{value}"
 	getMetricPattern := "/value/{type}/{name}"
 	defaultPath := "/"
@@ -29,6 +31,8 @@ func BuildRouter(mss handler.MetricStorageService[models.Metrics, string]) (chi.
 	metricHandler := handler.NewMetricHandler(mss)
 
 	router.Post(postMetricPattern, metricHandler.MetricRequestHandler)
+	router.Post(postMetricJSONPattern, metricHandler.MetricJSONRequestHandler)
+	router.Post(postMetricValuePattern, metricHandler.GetSingleJSONMetric)
 	router.Get(getMetricPattern, metricHandler.GetSingleMetric)
 	router.Get(defaultPath, metricHandler.AllMetricsListHTML)
 

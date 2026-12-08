@@ -45,7 +45,7 @@ func TestDefaultSender_SendWithInterval(t *testing.T) {
 	}
 
 	poller := NewPoller(&pollerCfg, mss)
-	sender := NewSender(&senderCfg, mss)
+	sender := NewSender(&senderCfg, mss, SendMetricViaURL)
 
 	go poller.SinglePollWithInterval()
 	go sender.SendWithInterval()

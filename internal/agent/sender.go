@@ -1,6 +1,8 @@
 package agent
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"time"
@@ -12,35 +14,35 @@ import (
 )
 
 const metricUpdateURLTemplate = "http://%s/update/%s/%s/%s"
+const metricUpdateViaJSONTemplate = "http://%s/update"
 
 type Sender interface {
 	SendWithInterval()
 }
 
-type DefaultSender struct {
+type DefaultMetricSender struct {
 	interval time.Duration
 	address  string
 	mss      handler.MetricStorageService[models.Metrics, string]
 	client   http.Client
+	sendFunc SendMetricFunc
 }
 
 func NewSender(
 	cfg *config.SenderConfig,
-	mss handler.MetricStorageService[models.Metrics, string]) Sender {
-
-	client := http.Client{
-		Timeout: time.Second * 5,
-	}
-
-	return &DefaultSender{
+	mss handler.MetricStorageService[models.Metrics, string],
+	sendFunc SendMetricFunc,
+) Sender {
+	return &DefaultMetricSender{
 		interval: time.Duration(cfg.ReportInterval) * time.Second,
 		address:  cfg.Address,
 		mss:      mss,
-		client:   client,
+		client:   http.Client{Timeout: time.Second * 5},
+		sendFunc: sendFunc,
 	}
 }
 
-func (d DefaultSender) SendWithInterval() {
+func (d DefaultMetricSender) SendWithInterval() {
 
 	for {
 		time.Sleep(d.interval)
@@ -49,27 +51,18 @@ func (d DefaultSender) SendWithInterval() {
 
 }
 
-func (d DefaultSender) send() {
+func (d DefaultMetricSender) send() {
 	metrics, _ := d.mss.FindAll()
 
 	for _, m := range metrics {
 
-		valStr, err := models.MetricValToStr(&m)
+		response, err := d.sendFunc(&d.client, d.address, m)
 
 		if err != nil {
-			zap.S().Error("metric val is nil", "metric", m)
-			continue
-		}
-
-		url := fmt.Sprintf(metricUpdateURLTemplate, d.address, m.MType, m.ID, valStr)
-
-		post, err := d.client.Post(url, handler.ContentTypeTextPlainVal, nil)
-
-		if err != nil {
-			zap.S().Error("metric POST error", "error", err)
+			zap.S().Errorw("metric POST error", "error", err)
 		} else {
-			zap.S().Infow("metric POST result", "metric", m, "response code", post.StatusCode)
-			_ = post.Body.Close()
+			zap.S().Infow("metric POST result", "metric", m, "response code", response.StatusCode)
+			_ = response.Body.Close()
 			d.postHandle(&m)
 		}
 
@@ -77,10 +70,30 @@ func (d DefaultSender) send() {
 
 }
 
-func (d DefaultSender) postHandle(m *models.Metrics) {
+func (d DefaultMetricSender) postHandle(m *models.Metrics) {
 
 	switch m.ID {
 	case "PollCount":
 		_, _ = d.mss.Delete(m)
 	}
+}
+
+type SendMetricFunc func(client *http.Client, address string, m models.Metrics) (*http.Response, error)
+
+func SendMetricViaURL(client *http.Client, address string, m models.Metrics) (*http.Response, error) {
+	valStr, err := models.MetricValToStr(&m)
+	if err != nil {
+		return nil, err
+	}
+	url := fmt.Sprintf(metricUpdateURLTemplate, address, m.MType, m.ID, valStr)
+	return client.Post(url, models.ContentTypeTextPlainVal, nil)
+}
+
+func SendMetricViaJSON(client *http.Client, address string, m models.Metrics) (*http.Response, error) {
+	body, err := json.Marshal(m)
+	if err != nil {
+		return nil, err
+	}
+	url := fmt.Sprintf(metricUpdateViaJSONTemplate, address)
+	return client.Post(url, models.ContentTypeJSONVal, bytes.NewBuffer(body))
 }
