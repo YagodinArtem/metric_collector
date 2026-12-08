@@ -33,7 +33,7 @@ func BuildServerConfig() (*ServerConfig, error) {
 	}
 
 	if cfgParseError := env.Parse(serverCfg); cfgParseError != nil {
-		zap.S().Error("server env variables parsing error", "error", cfgParseError)
+		zap.S().Errorw("server env variables parsing error", "error", cfgParseError)
 		return nil, cfgParseError
 	}
 
@@ -65,12 +65,12 @@ func BuildAgentConfig() (*PollerConfig, *SenderConfig, error) {
 	}
 
 	if cfgParseError := env.Parse(pollerCfg); cfgParseError != nil {
-		zap.S().Error("poller env variables parsing error", "error", cfgParseError)
+		zap.S().Errorw("poller env variables parsing error", "error", cfgParseError)
 		return nil, nil, cfgParseError
 	}
 
 	if cfgParseError := env.Parse(senderCfg); cfgParseError != nil {
-		zap.S().Error("sender env variables parsing error", "error", cfgParseError)
+		zap.S().Errorw("sender env variables parsing error", "error", cfgParseError)
 		return nil, nil, cfgParseError
 	}
 

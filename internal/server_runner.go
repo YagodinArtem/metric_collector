@@ -7,6 +7,7 @@ import (
 	"github.com/YagodinArtem/metric_collector.git/internal/repository"
 	"github.com/YagodinArtem/metric_collector.git/internal/service"
 	"github.com/go-chi/chi/v5"
+	middleware2 "github.com/go-chi/chi/v5/middleware"
 )
 
 func BuildMemStorageService() handler.MetricStorageService[models.Metrics, string] {
@@ -21,7 +22,10 @@ func BuildRouter(mss handler.MetricStorageService[models.Metrics, string]) (chi.
 	router := chi.NewRouter()
 
 	router.Use(middleware.WithLog)
+	router.Use(middleware2.StripSlashes)
 
+	postMetricJSONPattern := "/update"
+	postMetricValuePattern := "/value"
 	postMetricPattern := "/update/{type}/{name}/{value}"
 	getMetricPattern := "/value/{type}/{name}"
 	defaultPath := "/"
@@ -29,6 +33,8 @@ func BuildRouter(mss handler.MetricStorageService[models.Metrics, string]) (chi.
 	metricHandler := handler.NewMetricHandler(mss)
 
 	router.Post(postMetricPattern, metricHandler.MetricRequestHandler)
+	router.Post(postMetricJSONPattern, metricHandler.MetricJSONRequestHandler)
+	router.Post(postMetricValuePattern, metricHandler.GetSingleJSONMetric)
 	router.Get(getMetricPattern, metricHandler.GetSingleMetric)
 	router.Get(defaultPath, metricHandler.AllMetricsListHTML)
 

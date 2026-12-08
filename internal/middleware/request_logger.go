@@ -37,7 +37,7 @@ func WithLog(handlerFunc http.Handler) http.Handler {
 		method := request.Method
 
 		ri := &responseInfo{
-			status: 0,
+			status: http.StatusOK,
 			size:   0,
 		}
 

@@ -24,9 +24,9 @@ func main() {
 func runAgent() error {
 
 	loggerCfg := zap.NewProductionConfig()
-	loggerCfg.Encoding = "console"                                         // Вместо сплошного JSON выведет аккуратные колонки с цветом
-	loggerCfg.EncoderConfig.EncodeTime = zapcore.ISO8601TimeEncoder        // Нормальная дата вместо Unix timestamp
-	loggerCfg.EncoderConfig.EncodeLevel = zapcore.CapitalColorLevelEncoder // Цветной INFO / ERROR
+	loggerCfg.Encoding = "console"
+	loggerCfg.EncoderConfig.EncodeTime = zapcore.ISO8601TimeEncoder
+	loggerCfg.EncoderConfig.EncodeLevel = zapcore.CapitalColorLevelEncoder
 	loggerCfg.Level = zap.NewAtomicLevelAt(zap.InfoLevel)
 
 	logger, err := loggerCfg.Build()
@@ -46,9 +46,9 @@ func runAgent() error {
 	storage := repository.NewMemStorage()
 	mss := service.NewMemStorageMetricStorageService(storage)
 	poller := agent.NewPoller(pollerCfg, mss)
-	sender := agent.NewSender(senderCfg, mss)
+	sender := agent.NewSender(senderCfg, mss, agent.SendMetricViaJSON)
 
-	zap.S().Info("agent is running", "with poller cfg", pollerCfg, "with sender cfg", senderCfg)
+	zap.S().Infow("agent is running", "with poller cfg", pollerCfg, "with sender cfg", senderCfg)
 
 	go poller.InfinityPoll()
 	sender.SendWithInterval()
