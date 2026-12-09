@@ -8,6 +8,7 @@ import (
 	"time"
 
 	models "github.com/YagodinArtem/metric_collector.git/internal/model"
+	"github.com/timewasted/go-accept-headers"
 	"go.uber.org/zap"
 )
 
@@ -24,7 +25,7 @@ type responseWriterLogger struct {
 func (r *responseWriterLogger) Write(b []byte) (int, error) {
 	write, err := r.ResponseWriter.Write(b)
 	r.responseInfo.size += write
-	return 0, err
+	return write, err
 }
 
 func (r *responseWriterLogger) WriteHeader(statusCode int) {
@@ -109,9 +110,22 @@ func (w gzipWriter) Write(b []byte) (int, error) {
 func GZIP(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 
-		acceptEncoding := request.Header.Values(models.HeaderAcceptEncodingKey)
+		acceptEncoding := request.Header.Get(models.HeaderAcceptEncodingKey)
 
-		if !slices.Contains(acceptEncoding, models.HeaderContentEncodingValGZIP) {
+		if acceptEncoding == "" {
+			next.ServeHTTP(writer, request)
+			return
+		}
+
+		negotiated, err := accept.Negotiate(acceptEncoding, models.HeaderContentEncodingValGZIP)
+
+		if err != nil {
+			zap.S().Warnw("error parse header values", "error", err)
+			next.ServeHTTP(writer, request)
+			return
+		}
+
+		if negotiated != models.HeaderContentEncodingValGZIP {
 			next.ServeHTTP(writer, request)
 			return
 		}

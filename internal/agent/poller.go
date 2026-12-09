@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"github.com/YagodinArtem/metric_collector.git/internal/config"
-	"github.com/YagodinArtem/metric_collector.git/internal/handler"
 	models "github.com/YagodinArtem/metric_collector.git/internal/model"
+	"github.com/YagodinArtem/metric_collector.git/internal/service"
 	"go.uber.org/zap"
 )
 
@@ -25,13 +25,13 @@ var randomMetricGetter = RandomMetricGetter{}
 
 type DefaultMetricsPoller struct {
 	pollInterval time.Duration
-	mss          handler.MetricStorageService[models.Metrics, string]
+	mss          service.MetricStorageService[models.Metrics, string]
 	polledList   []PolledMetric
 }
 
 func NewPoller(
 	cfg *config.PollerConfig,
-	mss handler.MetricStorageService[models.Metrics, string]) Poller {
+	mss service.MetricStorageService[models.Metrics, string]) Poller {
 
 	return &DefaultMetricsPoller{
 		pollInterval: time.Duration(cfg.PollInterval) * time.Second,

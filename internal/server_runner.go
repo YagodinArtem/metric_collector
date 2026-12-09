@@ -10,7 +10,7 @@ import (
 	middleware2 "github.com/go-chi/chi/v5/middleware"
 )
 
-func BuildMemStorageService() handler.MetricStorageService[models.Metrics, string] {
+func BuildMemStorageService() service.MetricStorageService[models.Metrics, string] {
 	return service.NewMemStorageMetricStorageService(BuildMemStorage())
 }
 
@@ -18,7 +18,7 @@ func BuildMemStorage() *repository.MemStorage {
 	return repository.NewMemStorage()
 }
 
-func BuildRouter(mss handler.MetricStorageService[models.Metrics, string]) (chi.Router, error) {
+func BuildRouter(mss service.MetricStorageService[models.Metrics, string]) (chi.Router, error) {
 	router := chi.NewRouter()
 
 	router.Use(middleware.WithLog)

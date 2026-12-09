@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/YagodinArtem/metric_collector.git/internal/config"
-	"github.com/YagodinArtem/metric_collector.git/internal/handler"
 	models "github.com/YagodinArtem/metric_collector.git/internal/model"
+	"github.com/YagodinArtem/metric_collector.git/internal/service"
 	"go.uber.org/zap"
 )
 
@@ -23,7 +23,7 @@ type Sender interface {
 type DefaultMetricSender struct {
 	interval  time.Duration
 	address   string
-	mss       handler.MetricStorageService[models.Metrics, string]
+	mss       service.MetricStorageService[models.Metrics, string]
 	transport HTTPTransport
 	sendFunc  SendMetricFunc
 }
@@ -31,7 +31,7 @@ type DefaultMetricSender struct {
 func NewSender(
 	transport HTTPTransport,
 	cfg *config.SenderConfig,
-	mss handler.MetricStorageService[models.Metrics, string],
+	mss service.MetricStorageService[models.Metrics, string],
 	sendFunc SendMetricFunc,
 ) Sender {
 	return &DefaultMetricSender{

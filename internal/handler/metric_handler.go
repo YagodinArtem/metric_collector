@@ -8,6 +8,7 @@ import (
 	"sort"
 
 	models "github.com/YagodinArtem/metric_collector.git/internal/model"
+	"github.com/YagodinArtem/metric_collector.git/internal/service"
 	"github.com/go-chi/chi/v5"
 	"go.uber.org/zap"
 )
@@ -15,23 +16,34 @@ import (
 var tmpl = template.Must(template.New("metrics").Parse(models.MetricsListHTMLTemplate))
 
 type MetricHandler struct {
-	mss MetricStorageService[models.Metrics, string]
+	mss service.MetricStorageService[models.Metrics, string]
 }
 
-func NewMetricHandler(mss MetricStorageService[models.Metrics, string]) *MetricHandler {
+func NewMetricHandler(mss service.MetricStorageService[models.Metrics, string]) *MetricHandler {
 	return &MetricHandler{
 		mss: mss,
 	}
 }
 
 func (h *MetricHandler) MetricJSONRequestHandler(writer http.ResponseWriter, request *http.Request) {
-
 	metric, done := h.unmarshalMetricFromBytes(writer, request)
+
 	if !done {
 		return
 	}
 
-	h.saveNewMetric(writer, metric)
+	updatedMetric, ok := h.saveNewMetric(writer, metric)
+
+	if !ok {
+		return
+	}
+
+	writer.Header().Set(models.HeaderContentTypeKey, models.ContentTypeJSONVal)
+	writer.WriteHeader(http.StatusOK)
+
+	if err := json.NewEncoder(writer).Encode(updatedMetric); err != nil {
+		zap.S().Errorw("error encoding metric response", "error", err)
+	}
 }
 
 func (h *MetricHandler) MetricRequestHandler(writer http.ResponseWriter, request *http.Request) {
@@ -75,7 +87,11 @@ func (h *MetricHandler) MetricRequestHandler(writer http.ResponseWriter, request
 
 	metric.SetVal(metricVal)
 
-	h.saveNewMetric(writer, metric)
+	if _, ok := h.saveNewMetric(writer, metric); !ok {
+		return
+	}
+
+	writer.WriteHeader(http.StatusOK)
 }
 
 func (h *MetricHandler) AllMetricsListHTML(writer http.ResponseWriter, _ *http.Request) {
@@ -212,24 +228,13 @@ func (h *MetricHandler) GetSingleJSONMetric(writer http.ResponseWriter, request 
 	}
 }
 
-func (h *MetricHandler) saveNewMetric(writer http.ResponseWriter, metric models.Metrics) {
-
+func (h *MetricHandler) saveNewMetric(writer http.ResponseWriter, metric models.Metrics) (*models.Metrics, bool) {
 	updatedMetric, err := h.mss.SaveNewMetric(&metric)
-
 	if err != nil {
-		zap.S().Errorw("metric saving error", "error", err)
-		writer.WriteHeader(http.StatusInternalServerError)
-		_, _ = writer.Write([]byte(http.StatusText(http.StatusInternalServerError)))
-		return
+		http.Error(writer, err.Error(), http.StatusBadRequest)
+		return nil, false
 	}
-
-	if updatedMetric != nil {
-		zap.S().Debug("saved!", "metric", updatedMetric)
-		writer.WriteHeader(http.StatusOK)
-	} else {
-		zap.S().Errorw("metric not saved", "metric", metric)
-		writer.WriteHeader(http.StatusInternalServerError)
-	}
+	return updatedMetric, true
 }
 
 func (h *MetricHandler) unmarshalMetricFromBytes(writer http.ResponseWriter, request *http.Request) (models.Metrics, bool) {
