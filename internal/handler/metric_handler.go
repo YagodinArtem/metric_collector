@@ -12,7 +12,7 @@ import (
 	"go.uber.org/zap"
 )
 
-var tmpl = template.Must(template.New("metrics").Parse(models.HtmplTemplate))
+var tmpl = template.Must(template.New("metrics").Parse(models.MetricsListHTMLTemplate))
 
 type MetricHandler struct {
 	mss MetricStorageService[models.Metrics, string]

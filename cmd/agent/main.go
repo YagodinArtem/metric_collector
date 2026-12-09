@@ -45,8 +45,9 @@ func runAgent() error {
 
 	storage := repository.NewMemStorage()
 	mss := service.NewMemStorageMetricStorageService(storage)
+	transport := agent.NewGZIPHTTPTransport(5)
 	poller := agent.NewPoller(pollerCfg, mss)
-	sender := agent.NewSender(senderCfg, mss, agent.SendMetricViaJSON)
+	sender := agent.NewSender(transport, senderCfg, mss, agent.SendMetricViaJSON)
 
 	zap.S().Infow("agent is running", "with poller cfg", pollerCfg, "with sender cfg", senderCfg)
 

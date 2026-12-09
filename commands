@@ -1,7 +1,0 @@
-
-
-# run static analysis and tests
-go vet ./... && go test -race ./...
-
-# show test covering
-go test -cover ./...

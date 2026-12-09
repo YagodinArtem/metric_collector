@@ -21,24 +21,25 @@ type Sender interface {
 }
 
 type DefaultMetricSender struct {
-	interval time.Duration
-	address  string
-	mss      handler.MetricStorageService[models.Metrics, string]
-	client   http.Client
-	sendFunc SendMetricFunc
+	interval  time.Duration
+	address   string
+	mss       handler.MetricStorageService[models.Metrics, string]
+	transport HTTPTransport
+	sendFunc  SendMetricFunc
 }
 
 func NewSender(
+	transport HTTPTransport,
 	cfg *config.SenderConfig,
 	mss handler.MetricStorageService[models.Metrics, string],
 	sendFunc SendMetricFunc,
 ) Sender {
 	return &DefaultMetricSender{
-		interval: time.Duration(cfg.ReportInterval) * time.Second,
-		address:  cfg.Address,
-		mss:      mss,
-		client:   http.Client{Timeout: time.Second * 5},
-		sendFunc: sendFunc,
+		interval:  time.Duration(cfg.ReportInterval) * time.Second,
+		address:   cfg.Address,
+		mss:       mss,
+		transport: transport,
+		sendFunc:  sendFunc,
 	}
 }
 
@@ -56,7 +57,7 @@ func (d DefaultMetricSender) send() {
 
 	for _, m := range metrics {
 
-		response, err := d.sendFunc(&d.client, d.address, m)
+		response, err := d.sendFunc(d.transport, d.address, m)
 
 		if err != nil {
 			zap.S().Errorw("metric POST error", "error", err)
@@ -78,9 +79,9 @@ func (d DefaultMetricSender) postHandle(m *models.Metrics) {
 	}
 }
 
-type SendMetricFunc func(client *http.Client, address string, m models.Metrics) (*http.Response, error)
+type SendMetricFunc func(client HTTPTransport, address string, m models.Metrics) (*http.Response, error)
 
-func SendMetricViaURL(client *http.Client, address string, m models.Metrics) (*http.Response, error) {
+func SendMetricViaURL(client HTTPTransport, address string, m models.Metrics) (*http.Response, error) {
 	valStr, err := models.MetricValToStr(&m)
 	if err != nil {
 		return nil, err
@@ -89,7 +90,7 @@ func SendMetricViaURL(client *http.Client, address string, m models.Metrics) (*h
 	return client.Post(url, models.ContentTypeTextPlainVal, nil)
 }
 
-func SendMetricViaJSON(client *http.Client, address string, m models.Metrics) (*http.Response, error) {
+func SendMetricViaJSON(client HTTPTransport, address string, m models.Metrics) (*http.Response, error) {
 	body, err := json.Marshal(m)
 	if err != nil {
 		return nil, err

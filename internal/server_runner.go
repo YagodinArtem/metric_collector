@@ -22,7 +22,9 @@ func BuildRouter(mss handler.MetricStorageService[models.Metrics, string]) (chi.
 	router := chi.NewRouter()
 
 	router.Use(middleware.WithLog)
+	router.Use(middleware.UNGZIP)
 	router.Use(middleware2.StripSlashes)
+	router.Use(middleware.GZIP)
 
 	postMetricJSONPattern := "/update"
 	postMetricValuePattern := "/value"
