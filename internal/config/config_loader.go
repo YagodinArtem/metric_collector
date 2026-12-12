@@ -3,66 +3,67 @@ package config
 import (
 	"errors"
 	"flag"
-	"fmt"
+	"os"
 	"strconv"
 
 	"github.com/caarlos0/env/v11"
-	"github.com/joho/godotenv"
+	"go.uber.org/zap"
 )
 
 type ServerConfig struct {
-	Address string `env:"SERVER_ADDRESS" envDefault:"localhost:8080"`
+	Address string `env:"ADDRESS"`
+}
+
+type DumpWorkerConfig struct {
+	DumpInterval   int    `env:"STORE_INTERVAL"`
+	DumpFilePath   string `env:"FILE_STORAGE_PATH"`
+	StartupRestore bool   `env:"RESTORE"`
 }
 
 type PollerConfig struct {
-	PollInterval int `env:"POLL_INTERVAL" envDefault:"2"`
+	PollInterval int `env:"POLL_INTERVAL"`
 }
 
 type SenderConfig struct {
-	Address        string `env:"SERVER_ADDRESS" envDefault:"localhost:8080"`
-	ReportInterval int    `env:"REPORT_INTERVAL" envDefault:"10"`
+	Address        string `env:"ADDRESS"`
+	ReportInterval int    `env:"REPORT_INTERVAL"`
 }
 
-func LoadServerConfig() (*ServerConfig, error) {
+func LoadConfigs() (*ServerConfig, *DumpWorkerConfig, error) {
 
-	_ = godotenv.Load(".env.local")
-
-	var cfg ServerConfig
-	err := env.Parse(&cfg)
-
-	if err != nil {
-		return nil, fmt.Errorf("server config loading error: %w", err)
-	}
-
-	return &cfg, nil
-}
-
-func ServerFlagConfig() (*ServerConfig, error) {
+	defaultMetricDumpFilePathString := os.Getenv("HOME") + "/metrics/dump.json"
 
 	serverAddress := flag.String("a", "localhost:8080", "server address")
+	metricStoreInterval := flag.Int("i", 300, "interval server to store metrics into a file")
+	defaultMetricDumpFilePath := flag.String("f", defaultMetricDumpFilePathString, "default file path to dump metrics")
+	startupRestore := flag.Bool("r", false, "tells server to load metrics from startup")
 
 	flag.Parse()
 
-	return &ServerConfig{
+	serverCfg := &ServerConfig{
 		Address: *serverAddress,
-	}, nil
-}
-
-func LoadAgentConfig() (*PollerConfig, error) {
-
-	_ = godotenv.Load(".env.local")
-
-	var cfg PollerConfig
-	err := env.Parse(&cfg)
-
-	if err != nil {
-		return nil, fmt.Errorf("agent config loading error: %w", err)
 	}
 
-	return &cfg, nil
+	dumpWorkerCfg := &DumpWorkerConfig{
+		DumpInterval:   *metricStoreInterval,
+		DumpFilePath:   *defaultMetricDumpFilePath,
+		StartupRestore: *startupRestore,
+	}
+
+	if serverCfgParseError := env.Parse(serverCfg); serverCfgParseError != nil {
+		zap.S().Errorw("server env variables parsing error", "error", serverCfgParseError)
+		return nil, nil, serverCfgParseError
+	}
+
+	if dumpWorkerCfgParseError := env.Parse(dumpWorkerCfg); dumpWorkerCfgParseError != nil {
+		zap.S().Errorw("dump worker variables parsing error", "error", dumpWorkerCfgParseError)
+		return nil, nil, dumpWorkerCfgParseError
+	}
+
+	return serverCfg, dumpWorkerCfg, nil
 }
 
-func AgentFlagConfig() (*PollerConfig, *SenderConfig, error) {
+func BuildAgentConfig() (*PollerConfig, *SenderConfig, error) {
 
 	agentAddress := flag.String("a", "localhost:8080", "server address")
 	reportInterval := flag.String("r", "10", "report interval ")
@@ -77,11 +78,25 @@ func AgentFlagConfig() (*PollerConfig, *SenderConfig, error) {
 		return nil, nil, err
 	}
 
-	return &PollerConfig{
+	pollerCfg := &PollerConfig{
 		PollInterval: int(poll),
-	}, &SenderConfig{
+	}
+
+	senderCfg := &SenderConfig{
 		Address:        *agentAddress,
 		ReportInterval: int(report),
-	}, nil
+	}
+
+	if cfgParseError := env.Parse(pollerCfg); cfgParseError != nil {
+		zap.S().Errorw("poller env variables parsing error", "error", cfgParseError)
+		return nil, nil, cfgParseError
+	}
+
+	if cfgParseError := env.Parse(senderCfg); cfgParseError != nil {
+		zap.S().Errorw("sender env variables parsing error", "error", cfgParseError)
+		return nil, nil, cfgParseError
+	}
+
+	return pollerCfg, senderCfg, nil
 
 }

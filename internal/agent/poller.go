@@ -1,13 +1,13 @@
 package agent
 
 import (
-	"log/slog"
 	"runtime"
 	"time"
 
 	"github.com/YagodinArtem/metric_collector.git/internal/config"
-	"github.com/YagodinArtem/metric_collector.git/internal/handler"
 	models "github.com/YagodinArtem/metric_collector.git/internal/model"
+	"github.com/YagodinArtem/metric_collector.git/internal/service"
+	"go.uber.org/zap"
 )
 
 const (
@@ -25,13 +25,13 @@ var randomMetricGetter = RandomMetricGetter{}
 
 type DefaultMetricsPoller struct {
 	pollInterval time.Duration
-	mss          handler.MetricStorageService[models.Metrics, string]
+	mss          service.MetricStorageService[models.Metrics, string]
 	polledList   []PolledMetric
 }
 
 func NewPoller(
 	cfg *config.PollerConfig,
-	mss handler.MetricStorageService[models.Metrics, string]) Poller {
+	mss service.MetricStorageService[models.Metrics, string]) Poller {
 
 	return &DefaultMetricsPoller{
 		pollInterval: time.Duration(cfg.PollInterval) * time.Second,
@@ -64,7 +64,7 @@ func (p DefaultMetricsPoller) SinglePollWithInterval() {
 
 	if update != nil {
 		curPoll, _ := p.mss.FindByID(poll.ID)
-		slog.Info("current poll iter: ", "poll", *curPoll.Delta)
+		zap.S().Info("current poll iter: ", "poll ", *curPoll.Delta)
 	}
 
 	time.Sleep(p.pollInterval)
@@ -77,7 +77,7 @@ func (p DefaultMetricsPoller) poll() {
 
 	for _, polledMetric := range p.polledList {
 
-		slog.Info("now poll", "polled metric name", polledMetric.metricName)
+		zap.S().Infow("now polling", "name", polledMetric.metricName)
 
 		switch polledMetric.source {
 
@@ -98,7 +98,7 @@ func (p DefaultMetricsPoller) poll() {
 				_, err := p.mss.SaveNewMetric(metricToSave)
 
 				if err != nil {
-					slog.Error("error during saving new metric", "error", err)
+					zap.S().Errorw("error during saving new metric", "error", err)
 				}
 			}
 
@@ -118,7 +118,7 @@ func (p DefaultMetricsPoller) poll() {
 				_, err := p.mss.SaveNewMetric(metricToSave)
 
 				if err != nil {
-					slog.Error("error during saving new metric", "error", err)
+					zap.S().Errorw("error during saving new metric", "error", err)
 				}
 			}
 

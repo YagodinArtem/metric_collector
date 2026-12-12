@@ -1,54 +1,55 @@
 package handler
 
 import (
+	"bytes"
 	"encoding/json"
 	"html/template"
-	"log/slog"
 	"net/http"
 	"sort"
 
 	models "github.com/YagodinArtem/metric_collector.git/internal/model"
+	"github.com/YagodinArtem/metric_collector.git/internal/service"
 	"github.com/go-chi/chi/v5"
+	"go.uber.org/zap"
 )
 
-const (
-	HeaderContentTypeKey    = "Content-Type"
-	ContentTypeTextPlainVal = "text/plain"
-	ContentTypeTextHTMLVal  = "text/html; charset=utf-8"
-
-	htmlTemplate = `<html>
-<head>
-    <title>Metrics list</title>
-</head>
-<body>
-    <h1>Metrics list</h1>
-    <div>
-        {{range .}}
-            <pre>{{.}}</pre>
-        {{else}}
-            <p>no metrics found</p>
-        {{end}}
-    </div>
-</body>
-</html>`
-)
-
-var tmpl = template.Must(template.New("metrics").Parse(htmlTemplate))
+var tmpl = template.Must(template.New("metrics").Parse(models.MetricsListHTMLTemplate))
 
 type MetricHandler struct {
-	mss MetricStorageService[models.Metrics, string]
+	mss service.MetricStorageService[models.Metrics, string]
 }
 
-func NewMetricHandler(mss MetricStorageService[models.Metrics, string]) *MetricHandler {
+func NewMetricHandler(mss service.MetricStorageService[models.Metrics, string]) *MetricHandler {
 	return &MetricHandler{
 		mss: mss,
+	}
+}
+
+func (h *MetricHandler) MetricJSONRequestHandler(writer http.ResponseWriter, request *http.Request) {
+	metric, done := h.unmarshalMetricFromBytes(writer, request)
+
+	if !done {
+		return
+	}
+
+	updatedMetric, ok := h.saveNewMetric(writer, metric)
+
+	if !ok {
+		return
+	}
+
+	writer.Header().Set(models.HeaderContentTypeKey, models.ContentTypeJSONVal)
+	writer.WriteHeader(http.StatusOK)
+
+	if err := json.NewEncoder(writer).Encode(updatedMetric); err != nil {
+		zap.S().Errorw("error encoding metric response", "error", err)
 	}
 }
 
 func (h *MetricHandler) MetricRequestHandler(writer http.ResponseWriter, request *http.Request) {
 
 	if request.Method != http.MethodPost {
-		slog.Debug("unhandled request method", "method", request.Method)
+		zap.S().Debug("unhandled request method", "method", request.Method)
 		writer.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}
@@ -56,7 +57,7 @@ func (h *MetricHandler) MetricRequestHandler(writer http.ResponseWriter, request
 	metricName := chi.URLParam(request, models.MetricNameKey)
 
 	if metricName == "" {
-		slog.Debug("metric name not given")
+		zap.S().Debug("metric name not given")
 		writer.WriteHeader(http.StatusNotFound)
 		return
 	}
@@ -65,13 +66,13 @@ func (h *MetricHandler) MetricRequestHandler(writer http.ResponseWriter, request
 	metricVal := chi.URLParam(request, models.MetricValueKey)
 
 	if !models.MetricTypeIsCorrect(metricType) {
-		slog.Debug("metric type is incorrect", "given type", metricType)
+		zap.S().Debug("metric type is incorrect", "given type", metricType)
 		writer.WriteHeader(http.StatusBadRequest)
 		return
 	}
 
 	if !models.MetricValIsSupported(metricVal, metricType) {
-		slog.Debug("metric val is incorrect", "given val", metricVal)
+		zap.S().Debug("metric val is incorrect", "given val", metricVal)
 		writer.WriteHeader(http.StatusBadRequest)
 		return
 	}
@@ -86,23 +87,11 @@ func (h *MetricHandler) MetricRequestHandler(writer http.ResponseWriter, request
 
 	metric.SetVal(metricVal)
 
-	updatedMetric, err := h.mss.SaveNewMetric(&metric)
-
-	if err != nil {
-		slog.Error("metric saving error", "error", err)
-		writer.WriteHeader(http.StatusInternalServerError)
-		_, _ = writer.Write([]byte(http.StatusText(http.StatusInternalServerError)))
+	if _, ok := h.saveNewMetric(writer, metric); !ok {
 		return
 	}
 
-	if updatedMetric != nil {
-		slog.Info("saved!", "metric", updatedMetric)
-		writer.WriteHeader(http.StatusOK)
-	} else {
-		slog.Error("metric not saved", "metric", metric)
-		writer.WriteHeader(http.StatusInternalServerError)
-	}
-
+	writer.WriteHeader(http.StatusOK)
 }
 
 func (h *MetricHandler) AllMetricsListHTML(writer http.ResponseWriter, _ *http.Request) {
@@ -126,19 +115,19 @@ func (h *MetricHandler) AllMetricsListHTML(writer http.ResponseWriter, _ *http.R
 		marshal, err := json.Marshal(metric)
 
 		if err != nil {
-			slog.Error("unable to json marshall metric", "error", err)
+			zap.S().Errorw("unable to json marshall metric", "error", err)
 			continue
 		}
 
 		jsonList = append(jsonList, string(marshal))
 
 	}
-	writer.Header().Set(HeaderContentTypeKey, ContentTypeTextHTMLVal)
+	writer.Header().Set(models.HeaderContentTypeKey, models.ContentTypeTextHTMLVal)
 
 	err = tmpl.Execute(writer, jsonList)
 
 	if err != nil {
-		slog.Error("error write html page", "error ", err)
+		zap.S().Errorw("error write html page", "error ", err)
 
 		_, _ = writer.Write([]byte(http.StatusText(http.StatusInternalServerError)))
 	}
@@ -149,23 +138,22 @@ func (h *MetricHandler) GetSingleMetric(writer http.ResponseWriter, request *htt
 	id := chi.URLParam(request, models.MetricNameKey)
 
 	metric, err := h.mss.FindByID(id)
+	metricType := chi.URLParam(request, models.MetricTypeKey)
 
 	if err != nil {
-		slog.Error("metric find error", "error", err)
+		zap.S().Errorw("metric find error", "error", err)
 		http.Error(writer, "", http.StatusInternalServerError)
 		return
 	}
 
 	if metric == nil {
-		slog.Error("metric is nil error", "metric", id)
+		zap.S().Errorw("metric is nil error", "metric", id)
 		http.NotFound(writer, request)
 		return
 	}
 
-	metricType := chi.URLParam(request, models.MetricTypeKey)
-
 	if metric.MType != metricType {
-		slog.Error("requested metric type does not match to saved", "requested metric type", metricType)
+		zap.S().Errorw("requested metric type does not match to saved", "requested metric type", metricType)
 		http.NotFound(writer, request)
 		return
 	}
@@ -173,12 +161,101 @@ func (h *MetricHandler) GetSingleMetric(writer http.ResponseWriter, request *htt
 	metricVal, err := models.MetricValToStr(metric)
 
 	if err != nil {
-		slog.Error("metric val conversion error", "error", err)
+		zap.S().Errorw("metric val conversion error", "error", err)
 		http.Error(writer, "", http.StatusInternalServerError)
 		return
 	}
 
-	writer.Header().Set(HeaderContentTypeKey, ContentTypeTextPlainVal)
-	_, _ = writer.Write([]byte(metricVal))
+	writer.Header().Set(models.HeaderContentTypeKey, models.ContentTypeTextPlainVal)
 
+	_, err = writer.Write([]byte(metricVal))
+	if err != nil {
+		zap.S().Errorw("metric response write error", "error", err)
+		http.Error(writer, "", http.StatusInternalServerError)
+		return
+	}
+
+}
+
+func (h *MetricHandler) GetSingleJSONMetric(writer http.ResponseWriter, request *http.Request) {
+
+	metricReq, done := h.unmarshalMetricFromBytes(writer, request)
+
+	if !done {
+		return
+	}
+
+	metric, err := h.mss.FindByID(metricReq.ID)
+
+	if metric == nil {
+		zap.S().Errorw("metric not found ", "requested metric ID", metricReq.ID)
+		http.Error(writer, "", http.StatusNotFound)
+		return
+	}
+
+	if err != nil {
+		zap.S().Errorw("metric find error", "error", err)
+		http.Error(writer, "", http.StatusNotFound)
+		return
+	}
+
+	if metric.MType != metricReq.MType {
+		zap.S().Errorw(
+			"requested metric type does not match to saved",
+			"requested metric type",
+			metricReq.MType,
+			"actual type",
+			metric.MType)
+		http.NotFound(writer, request)
+		return
+	}
+
+	metricJSON, err := json.Marshal(metric)
+
+	if err != nil {
+		zap.S().Errorw("metric marshal error", "error", err)
+		http.Error(writer, "", http.StatusInternalServerError)
+		return
+	}
+
+	writer.Header().Set(models.HeaderContentTypeKey, models.ContentTypeJSONVal)
+	_, err = writer.Write(metricJSON)
+
+	if err != nil {
+		zap.S().Errorw("metric response body write error", "error", err)
+		http.Error(writer, "", http.StatusInternalServerError)
+		return
+	}
+}
+
+func (h *MetricHandler) saveNewMetric(writer http.ResponseWriter, metric models.Metrics) (*models.Metrics, bool) {
+	updatedMetric, err := h.mss.SaveNewMetric(&metric)
+	if err != nil {
+		http.Error(writer, err.Error(), http.StatusBadRequest)
+		return nil, false
+	}
+	return updatedMetric, true
+}
+
+func (h *MetricHandler) unmarshalMetricFromBytes(writer http.ResponseWriter, request *http.Request) (models.Metrics, bool) {
+	var metric models.Metrics
+	var buf bytes.Buffer
+
+	_, err := buf.ReadFrom(request.Body)
+
+	if err != nil {
+		zap.S().Errorw("new metric request read body bytes error", "error", err)
+		writer.WriteHeader(http.StatusBadRequest)
+		return models.Metrics{}, false
+	}
+
+	err = json.Unmarshal(buf.Bytes(), &metric)
+
+	if err != nil {
+		zap.S().Errorw("error unmarshall request to metric struct", "error", err)
+		writer.WriteHeader(http.StatusBadRequest)
+		return models.Metrics{}, false
+	}
+
+	return metric, true
 }

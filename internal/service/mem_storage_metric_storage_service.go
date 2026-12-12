@@ -4,10 +4,12 @@ import (
 	"errors"
 
 	models "github.com/YagodinArtem/metric_collector.git/internal/model"
+	"go.uber.org/zap"
 )
 
 type MemStorageMetricStorageService struct {
-	repo Repository[models.Metrics, string]
+	repo   Repository[models.Metrics, string]
+	onSave func() error
 }
 
 func NewMemStorageMetricStorageService(repo Repository[models.Metrics, string]) *MemStorageMetricStorageService {
@@ -18,7 +20,7 @@ func NewMemStorageMetricStorageService(repo Repository[models.Metrics, string]) 
 
 func (m *MemStorageMetricStorageService) SaveNewMetric(metric *models.Metrics) (*models.Metrics, error) {
 
-	return m.repo.UpdateAtomic(metric.ID, func(existMetric *models.Metrics) (*models.Metrics, error) {
+	savedMetric, err := m.repo.UpdateAtomic(metric.ID, func(existMetric *models.Metrics) (*models.Metrics, error) {
 
 		if existMetric == nil {
 			return metric, nil
@@ -50,6 +52,17 @@ func (m *MemStorageMetricStorageService) SaveNewMetric(metric *models.Metrics) (
 
 		return existMetric, nil
 	})
+
+	if err == nil && savedMetric != nil {
+
+		if m.onSave != nil {
+			if syncDumpErr := m.onSave(); syncDumpErr != nil {
+				zap.S().Errorw("sync metric dump error", "error", syncDumpErr)
+			}
+		}
+	}
+
+	return savedMetric, err
 }
 
 func (m *MemStorageMetricStorageService) FindByID(id string) (*models.Metrics, error) {
@@ -73,4 +86,8 @@ func (m *MemStorageMetricStorageService) Delete(metric *models.Metrics) (bool, e
 	}
 
 	return m.repo.DeleteByID(savedMetric.ID)
+}
+
+func (m *MemStorageMetricStorageService) SetOnSave(fn func() error) {
+	m.onSave = fn
 }
