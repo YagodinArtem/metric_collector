@@ -29,7 +29,11 @@ type SenderConfig struct {
 	ReportInterval int    `env:"REPORT_INTERVAL"`
 }
 
-func LoadConfigs() (*ServerConfig, *DumpWorkerConfig, error) {
+type DBConfig struct {
+	DBDSN string `env:"DATABASE_DSN"`
+}
+
+func LoadConfigs() (*ServerConfig, *DumpWorkerConfig, *DBConfig, error) {
 
 	defaultMetricDumpFilePathString := os.Getenv("HOME") + "/metrics/dump.json"
 
@@ -37,6 +41,7 @@ func LoadConfigs() (*ServerConfig, *DumpWorkerConfig, error) {
 	metricStoreInterval := flag.Int("i", 300, "interval server to store metrics into a file")
 	defaultMetricDumpFilePath := flag.String("f", defaultMetricDumpFilePathString, "default file path to dump metrics")
 	startupRestore := flag.Bool("r", false, "tells server to load metrics from startup")
+	dbDSN := flag.String("d", "-", "database DSN")
 
 	flag.Parse()
 
@@ -50,17 +55,26 @@ func LoadConfigs() (*ServerConfig, *DumpWorkerConfig, error) {
 		StartupRestore: *startupRestore,
 	}
 
+	dbCfg := &DBConfig{
+		DBDSN: *dbDSN,
+	}
+
+	if dbCfgErr := env.Parse(dbCfg); dbCfgErr != nil {
+		zap.S().Errorw("db env variables parsing error", "error", dbCfgErr)
+		return nil, nil, nil, dbCfgErr
+	}
+
 	if serverCfgParseError := env.Parse(serverCfg); serverCfgParseError != nil {
 		zap.S().Errorw("server env variables parsing error", "error", serverCfgParseError)
-		return nil, nil, serverCfgParseError
+		return nil, nil, nil, serverCfgParseError
 	}
 
 	if dumpWorkerCfgParseError := env.Parse(dumpWorkerCfg); dumpWorkerCfgParseError != nil {
 		zap.S().Errorw("dump worker variables parsing error", "error", dumpWorkerCfgParseError)
-		return nil, nil, dumpWorkerCfgParseError
+		return nil, nil, nil, dumpWorkerCfgParseError
 	}
 
-	return serverCfg, dumpWorkerCfg, nil
+	return serverCfg, dumpWorkerCfg, dbCfg, nil
 }
 
 func BuildAgentConfig() (*PollerConfig, *SenderConfig, error) {
