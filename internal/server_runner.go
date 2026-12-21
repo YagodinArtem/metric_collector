@@ -18,7 +18,9 @@ func BuildMemStorage() *repository.MemStorage {
 	return repository.NewMemStorage()
 }
 
-func BuildRouter(mss service.MetricStorageService[models.Metrics, string]) (chi.Router, error) {
+func BuildRouter(
+	mss service.MetricStorageService[models.Metrics, string],
+) (*chi.Mux, error) {
 	router := chi.NewRouter()
 
 	router.Use(middleware.WithLog)
@@ -41,4 +43,13 @@ func BuildRouter(mss service.MetricStorageService[models.Metrics, string]) (chi.
 	router.Get(defaultPath, metricHandler.AllMetricsListHTML)
 
 	return router, nil
+}
+
+func AppendPingToRouter(
+	db service.DatabaseService,
+	router *chi.Mux) {
+
+	dbPing := "/ping"
+	pingHandler := handler.NewDBPingHandler(db)
+	router.Get(dbPing, pingHandler.Ping)
 }
