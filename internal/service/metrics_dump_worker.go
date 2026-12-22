@@ -19,14 +19,14 @@ type DumpWorker interface {
 }
 
 type MetricsDumpWorker struct {
-	mss           MetricStorageService[models.Metrics, string]
+	mss           MetricStorage[models.Metrics, string]
 	dumpWorkerCfg *config.DumpWorkerConfig
 	dumpInterval  time.Duration
 }
 
 func NewMetricsDumpWorker(
 	dumpWorkerCfg *config.DumpWorkerConfig,
-	mss MetricStorageService[models.Metrics, string],
+	mss MetricStorage[models.Metrics, string],
 ) (DumpWorker, error) {
 	dumpWorker := MetricsDumpWorker{
 		dumpWorkerCfg: dumpWorkerCfg,

@@ -25,13 +25,13 @@ var randomMetricGetter = RandomMetricGetter{}
 
 type DefaultMetricsPoller struct {
 	pollInterval time.Duration
-	mss          service.MetricStorageService[models.Metrics, string]
+	mss          service.MetricStorage[models.Metrics, string]
 	polledList   []PolledMetric
 }
 
 func NewPoller(
 	cfg *config.PollerConfig,
-	mss service.MetricStorageService[models.Metrics, string]) Poller {
+	mss service.MetricStorage[models.Metrics, string]) Poller {
 
 	return &DefaultMetricsPoller{
 		pollInterval: time.Duration(cfg.PollInterval) * time.Second,

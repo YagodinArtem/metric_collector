@@ -1,19 +1,21 @@
 package service
 
+import "context"
+
 type Repository[TYPE any, ID any] interface {
-	SaveOrUpdate(*TYPE) (bool, error)
+	SaveOrUpdate(context.Context, *TYPE) (bool, error)
 
-	Save(*TYPE) (bool, error)
+	Save(context.Context, *TYPE) (bool, error)
 
-	SaveAll([]TYPE) error
+	SaveAll(context.Context, []TYPE) error
 
-	FindByID(ID) (*TYPE, error)
+	FindByID(context.Context, ID) (*TYPE, error)
 
-	FindAll() ([]TYPE, error)
+	FindAll(context.Context) ([]TYPE, error)
 
-	Update(*TYPE) (bool, error)
+	Update(context.Context, *TYPE) (bool, error)
 
-	DeleteByID(ID) (bool, error)
+	DeleteByID(context.Context, ID) (bool, error)
 
-	UpdateAtomic(id ID, updateRulesFn func(existing *TYPE) (*TYPE, error)) (*TYPE, error)
+	UpdateAtomic(ctx context.Context, id ID, updateRulesFn func(existing *TYPE) (*TYPE, error)) (*TYPE, error)
 }

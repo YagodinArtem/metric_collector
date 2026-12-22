@@ -19,7 +19,7 @@ import (
 func TestDefaultSender_SendWithInterval(t *testing.T) {
 
 	storage := repository.NewMemStorage()
-	mss := service.NewMemStorageMetricStorageService(storage)
+	mss := service.NewMetricStorageService(storage)
 
 	mux := http.NewServeMux()
 

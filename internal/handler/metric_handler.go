@@ -16,10 +16,10 @@ import (
 var tmpl = template.Must(template.New("metrics").Parse(models.MetricsListHTMLTemplate))
 
 type MetricHandler struct {
-	mss service.MetricStorageService[models.Metrics, string]
+	mss service.MetricStorage[models.Metrics, string]
 }
 
-func NewMetricHandler(mss service.MetricStorageService[models.Metrics, string]) *MetricHandler {
+func NewMetricHandler(mss service.MetricStorage[models.Metrics, string]) *MetricHandler {
 	return &MetricHandler{
 		mss: mss,
 	}

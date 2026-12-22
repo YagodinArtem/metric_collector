@@ -12,6 +12,8 @@ const (
 	ContentTypeJSONVal           = "application/json"
 	ContentTypeTextHTMLVal       = "text/html; charset=utf-8"
 
+	PGDB = "pg"
+
 	MetricsListHTMLTemplate = `<html>
 <head>
     <title>Metrics list</title>

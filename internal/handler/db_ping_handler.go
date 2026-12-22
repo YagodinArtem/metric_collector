@@ -3,16 +3,16 @@ package handler
 import (
 	"net/http"
 
+	"github.com/YagodinArtem/metric_collector.git/internal/db"
 	models "github.com/YagodinArtem/metric_collector.git/internal/model"
-	"github.com/YagodinArtem/metric_collector.git/internal/service"
 	"go.uber.org/zap"
 )
 
 type DBPingHandler struct {
-	db service.DatabaseService
+	db db.DatabaseClient
 }
 
-func NewDBPingHandler(db service.DatabaseService) *DBPingHandler {
+func NewDBPingHandler(db db.DatabaseClient) *DBPingHandler {
 	return &DBPingHandler{db: db}
 }
 

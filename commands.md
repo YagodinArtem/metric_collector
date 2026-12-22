@@ -24,3 +24,9 @@ go install github.com/mailru/easyjson/...@latest
 ```bash
 easyjson -all -snake_case myjson.go
 ```
+
+
+PostgreSQL DSN пример переменной окружения:
+```bash
+export DATABASE_DSN='host=localhost user=user password=pwd dbname=dbname sslmode=disable'
+```

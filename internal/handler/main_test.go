@@ -9,16 +9,15 @@ import (
 	"time"
 
 	"github.com/YagodinArtem/metric_collector.git/internal/config"
-	"github.com/YagodinArtem/metric_collector.git/internal/config/db"
-	"github.com/YagodinArtem/metric_collector.git/internal/service"
+	db2 "github.com/YagodinArtem/metric_collector.git/internal/db"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 	"github.com/testcontainers/testcontainers-go/wait"
 )
 
 var dbConfig *config.DBConfig
-var pgInitService *db.PostgresqlInitService
-var postgresqlService service.DatabaseService
+var pgInitService *db2.PostgresqlInitService
+var postgresqlService db2.DatabaseClient
 
 func TestMain(m *testing.M) {
 	ctx := context.Background()
@@ -58,8 +57,8 @@ func TestMain(m *testing.M) {
 
 	dbConfig = &config.DBConfig{DBDSN: testPgDSN}
 
-	pgInitService = db.NewPostgresqlInitService(dbConfig)
-	postgresqlService = service.NewPostgresqlService(pgInitService)
+	pgInitService = db2.NewPostgresqlInitService(dbConfig)
+	postgresqlService = db2.NewDatabaseClient(pgInitService)
 
 	code := m.Run()
 

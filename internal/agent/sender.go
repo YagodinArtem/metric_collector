@@ -23,7 +23,7 @@ type Sender interface {
 type DefaultMetricSender struct {
 	interval  time.Duration
 	address   string
-	mss       service.MetricStorageService[models.Metrics, string]
+	mss       service.MetricStorage[models.Metrics, string]
 	transport HTTPTransport
 	sendFunc  SendMetricFunc
 }
@@ -31,7 +31,7 @@ type DefaultMetricSender struct {
 func NewSender(
 	transport HTTPTransport,
 	cfg *config.SenderConfig,
-	mss service.MetricStorageService[models.Metrics, string],
+	mss service.MetricStorage[models.Metrics, string],
 	sendFunc SendMetricFunc,
 ) Sender {
 	return &DefaultMetricSender{

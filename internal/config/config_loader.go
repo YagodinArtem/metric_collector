@@ -41,7 +41,7 @@ func LoadConfigs() (*ServerConfig, *DumpWorkerConfig, *DBConfig, error) {
 	metricStoreInterval := flag.Int("i", 300, "interval server to store metrics into a file")
 	defaultMetricDumpFilePath := flag.String("f", defaultMetricDumpFilePathString, "default file path to dump metrics")
 	startupRestore := flag.Bool("r", false, "tells server to load metrics from startup")
-	dbDSN := flag.String("d", "-", "database DSN")
+	dbDSN := flag.String("d", "", "database DSN")
 
 	flag.Parse()
 
