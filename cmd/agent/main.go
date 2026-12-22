@@ -44,7 +44,7 @@ func runAgent() error {
 	}
 
 	storage := repository.NewMemStorage()
-	mss := service.NewMemStorageMetricStorageService(storage)
+	mss := service.NewMetricStorageService(storage)
 	transport := agent.NewGZIPHTTPTransport(5)
 	poller := agent.NewPoller(pollerCfg, mss)
 	sender := agent.NewSender(transport, senderCfg, mss, agent.SendMetricViaJSON)

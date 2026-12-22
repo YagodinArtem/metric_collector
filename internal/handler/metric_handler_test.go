@@ -15,7 +15,7 @@ import (
 )
 
 func TestMetricHandler_MetricRequestHandler(t *testing.T) {
-	service := internal.BuildMemStorageService()
+	service := internal.BuildStorageService(nil)
 	mux, _ := internal.BuildRouter(service)
 
 	tests := []struct {
@@ -96,7 +96,7 @@ func TestMetricHandler_MetricRequestHandler(t *testing.T) {
 }
 
 func TestMetricHandler_Saving(t *testing.T) {
-	service := internal.BuildMemStorageService()
+	service := internal.BuildStorageService(nil)
 	mux, _ := internal.BuildRouter(service)
 
 	requests := []string{
@@ -137,7 +137,7 @@ func TestMetricHandler_Saving(t *testing.T) {
 
 func TestMetricHandler_GetSingleMetric(t *testing.T) {
 
-	service := internal.BuildMemStorageService()
+	service := internal.BuildStorageService(nil)
 	mux, _ := internal.BuildRouter(service)
 
 	req := httptest.NewRequest(http.MethodPost, "/update/gauge/test_gauge/64.0", nil)
@@ -165,7 +165,7 @@ func TestMetricHandler_GetSingleMetric(t *testing.T) {
 
 func TestMetricHandler_AllMetricsListHTML(t *testing.T) {
 
-	service := internal.BuildMemStorageService()
+	service := internal.BuildStorageService(nil)
 	mux, _ := internal.BuildRouter(service)
 
 	req := httptest.NewRequest(http.MethodPost, "/update/gauge/test_gauge/64.0", nil)

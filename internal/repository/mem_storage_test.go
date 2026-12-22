@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"context"
 	"errors"
 	"sync"
 	"testing"
@@ -17,11 +18,11 @@ func TestMemStorage_SaveOrUpdate(t *testing.T) {
 	testMetrics := getTestMetricSlice
 
 	for _, metrics := range testMetrics() {
-		_, err := storage.SaveOrUpdate(&metrics)
+		_, err := storage.SaveOrUpdate(context.Background(), &metrics)
 
 		assert.NoError(t, err)
 
-		stored, err := storage.FindByID(metrics.ID)
+		stored, err := storage.FindByID(context.Background(), metrics.ID)
 
 		assert.NoError(t, err)
 
@@ -38,13 +39,13 @@ func TestMemStorage_SaveAll(t *testing.T) {
 	storage := NewMemStorage()
 
 	testMetrics := getTestMetricSlice()
-	err := storage.SaveAll(testMetrics)
+	err := storage.SaveAll(context.Background(), testMetrics)
 
 	assert.NoError(t, err)
 
 	for _, metric := range testMetrics {
 
-		stored, _ := storage.FindByID(metric.ID)
+		stored, _ := storage.FindByID(context.Background(), metric.ID)
 
 		assert.NotNil(t, stored)
 	}
@@ -63,9 +64,9 @@ func TestMemStorage_UpdateAtomic(t *testing.T) {
 		Hash:  "",
 	}
 
-	_, _ = storage.Save(&testMetric)
+	_, _ = storage.Save(context.Background(), &testMetric)
 
-	atomic, err := storage.UpdateAtomic(testMetric.ID, func(existing *models.Metrics) (*models.Metrics, error) {
+	atomic, err := storage.UpdateAtomic(context.Background(), testMetric.ID, func(existing *models.Metrics) (*models.Metrics, error) {
 
 		if existing.Value == nil {
 			return nil, errors.New("gauge metric value is nil")
@@ -96,7 +97,7 @@ func TestMemStorage_UpdateAtomic_ConcurrentCounter(t *testing.T) {
 		go func() {
 			defer wg.Done()
 
-			_, err := storage.UpdateAtomic(metricID, func(existing *models.Metrics) (*models.Metrics, error) {
+			_, err := storage.UpdateAtomic(context.Background(), metricID, func(existing *models.Metrics) (*models.Metrics, error) {
 				if existing == nil {
 					delta := int64(1)
 					return &models.Metrics{
@@ -120,7 +121,7 @@ func TestMemStorage_UpdateAtomic_ConcurrentCounter(t *testing.T) {
 
 	wg.Wait()
 
-	res, err := storage.FindByID(metricID)
+	res, err := storage.FindByID(context.Background(), metricID)
 	require.NoError(t, err)
 	require.NotNil(t, res)
 	require.NotNil(t, res.Delta)

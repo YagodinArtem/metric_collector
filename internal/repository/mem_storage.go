@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"context"
 	"errors"
 	"sync"
 
@@ -18,14 +19,14 @@ func NewMemStorage() *MemStorage {
 	}
 }
 
-func (s *MemStorage) SaveOrUpdate(metric *models.Metrics) (bool, error) {
+func (s *MemStorage) SaveOrUpdate(_ context.Context, metric *models.Metrics) (bool, error) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
 
 	return s.saveOrUpdate(metric), nil
 }
 
-func (s *MemStorage) Save(t *models.Metrics) (bool, error) {
+func (s *MemStorage) Save(_ context.Context, t *models.Metrics) (bool, error) {
 	if t == nil {
 		return false, errors.New("metric is nil")
 	}
@@ -41,7 +42,7 @@ func (s *MemStorage) Save(t *models.Metrics) (bool, error) {
 	return true, nil
 }
 
-func (s *MemStorage) SaveAll(metrics []models.Metrics) error {
+func (s *MemStorage) SaveAll(_ context.Context, metrics []models.Metrics) error {
 	s.lock.Lock()
 	defer s.lock.Unlock()
 
@@ -58,14 +59,14 @@ func (s *MemStorage) SaveAll(metrics []models.Metrics) error {
 	return nil
 }
 
-func (s *MemStorage) FindByID(id string) (*models.Metrics, error) {
+func (s *MemStorage) FindByID(_ context.Context, id string) (*models.Metrics, error) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
 
 	return s.findByID(id), nil
 }
 
-func (s *MemStorage) FindAll() ([]models.Metrics, error) {
+func (s *MemStorage) FindAll(_ context.Context) ([]models.Metrics, error) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
 
@@ -80,7 +81,7 @@ func (s *MemStorage) FindAll() ([]models.Metrics, error) {
 	return result, nil
 }
 
-func (s *MemStorage) Update(t *models.Metrics) (bool, error) {
+func (s *MemStorage) Update(_ context.Context, t *models.Metrics) (bool, error) {
 	if t == nil {
 		return false, errors.New("metric is nil")
 	}
@@ -96,7 +97,7 @@ func (s *MemStorage) Update(t *models.Metrics) (bool, error) {
 	return true, nil
 }
 
-func (s *MemStorage) DeleteByID(id string) (bool, error) {
+func (s *MemStorage) DeleteByID(_ context.Context, id string) (bool, error) {
 
 	s.lock.Lock()
 	defer s.lock.Unlock()
@@ -110,7 +111,7 @@ func (s *MemStorage) DeleteByID(id string) (bool, error) {
 
 }
 
-func (s *MemStorage) UpdateAtomic(id string, updateRulesFn func(existing *models.Metrics) (*models.Metrics, error)) (*models.Metrics, error) {
+func (s *MemStorage) UpdateAtomic(_ context.Context, id string, updateRulesFn func(existing *models.Metrics) (*models.Metrics, error)) (*models.Metrics, error) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
 

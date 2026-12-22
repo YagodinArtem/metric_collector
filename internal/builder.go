@@ -1,6 +1,7 @@
 package internal
 
 import (
+	"github.com/YagodinArtem/metric_collector.git/internal/db"
 	"github.com/YagodinArtem/metric_collector.git/internal/handler"
 	"github.com/YagodinArtem/metric_collector.git/internal/middleware"
 	"github.com/YagodinArtem/metric_collector.git/internal/model"
@@ -10,15 +11,33 @@ import (
 	middleware2 "github.com/go-chi/chi/v5/middleware"
 )
 
-func BuildMemStorageService() service.MetricStorageService[models.Metrics, string] {
-	return service.NewMemStorageMetricStorageService(BuildMemStorage())
+func BuildStorageService(dbClient db.DatabaseClient) service.MetricStorage[models.Metrics, string] {
+
+	if dbClient == nil {
+		return service.NewMetricStorageService(BuildMemStorage())
+	}
+
+	switch dbClient.GetType() {
+	case models.PGDB:
+		{
+			return service.NewMetricStorageService(BuildPGStorage(dbClient))
+		}
+	default:
+		return service.NewMetricStorageService(BuildMemStorage())
+	}
 }
 
-func BuildMemStorage() *repository.MemStorage {
+func BuildMemStorage() service.Repository[models.Metrics, string] {
 	return repository.NewMemStorage()
 }
 
-func BuildRouter(mss service.MetricStorageService[models.Metrics, string]) (chi.Router, error) {
+func BuildPGStorage(dbClient db.DatabaseClient) service.Repository[models.Metrics, string] {
+	return repository.NewPGMetricStorage(dbClient)
+}
+
+func BuildRouter(
+	mss service.MetricStorage[models.Metrics, string],
+) (*chi.Mux, error) {
 	router := chi.NewRouter()
 
 	router.Use(middleware.WithLog)
@@ -41,4 +60,13 @@ func BuildRouter(mss service.MetricStorageService[models.Metrics, string]) (chi.
 	router.Get(defaultPath, metricHandler.AllMetricsListHTML)
 
 	return router, nil
+}
+
+func AppendPingToRouter(
+	db db.DatabaseClient,
+	router *chi.Mux) {
+
+	dbPing := "/ping"
+	pingHandler := handler.NewDBPingHandler(db)
+	router.Get(dbPing, pingHandler.Ping)
 }

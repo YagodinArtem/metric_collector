@@ -15,7 +15,7 @@ import (
 func TestDefaultMetricsPoller_PollWithInterval(t *testing.T) {
 
 	storage := repository.NewMemStorage()
-	mss := service.NewMemStorageMetricStorageService(storage)
+	mss := service.NewMetricStorageService(storage)
 
 	poller := NewPoller(&config.PollerConfig{PollInterval: 3}, mss)
 

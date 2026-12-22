@@ -8,6 +8,7 @@ import (
 
 	"github.com/YagodinArtem/metric_collector.git/internal"
 	"github.com/YagodinArtem/metric_collector.git/internal/config"
+	dbclient "github.com/YagodinArtem/metric_collector.git/internal/db"
 	"github.com/YagodinArtem/metric_collector.git/internal/service"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
@@ -37,18 +38,50 @@ func RunServer() error {
 
 	zap.ReplaceGlobals(logger)
 
-	serverCfg, dumpWorkerCfg, configLoadErr := config.LoadConfigs()
+	serverCfg, dumpWorkerCfg, dbCfg, configLoadErr := config.LoadConfigs()
 
 	if configLoadErr != nil {
 		return fmt.Errorf("server config loading error: %w", configLoadErr)
 	}
 
-	storageService := internal.BuildMemStorageService()
-
-	router, err := internal.BuildRouter(storageService)
-	if err != nil {
-		zap.S().Fatal("unable to build router, fatal", "error", err)
+	if dbCfg == nil {
+		zap.S().Fatal("unable to load DB cfg", "error", err)
 	}
+
+	var dbClient dbclient.DatabaseClient
+	if dbCfg.DBDSN != "" {
+
+		var pgDB *dbclient.PostgresqlInitService
+		if dbCfg.DBDSN != "" {
+			pgDB = dbclient.NewPostgresqlInitService(dbCfg)
+			defer func(pgDB *dbclient.PostgresqlInitService) {
+				if err := pgDB.Close(); err != nil {
+					zap.S().Errorw("error closing DB connect", "error", err)
+				}
+			}(pgDB)
+		}
+
+		if pgDB != nil {
+			zap.S().Infow("db cfg is not nil, starting DB service")
+
+			err = dbclient.RunMigrations(pgDB.DB)
+
+			if err != nil {
+				zap.S().Fatalw("up migrations error", "error", err)
+			}
+
+			dbClient = dbclient.NewDatabaseClient(pgDB)
+		}
+	}
+
+	storageService := internal.BuildStorageService(dbClient)
+	router, err := internal.BuildRouter(storageService)
+
+	if err != nil {
+		zap.S().Fatal("unable to build router fatal", "error", err)
+	}
+
+	internal.AppendPingToRouter(dbClient, router)
 
 	dumpWorker, err := service.NewMetricsDumpWorker(dumpWorkerCfg, storageService)
 	if err != nil {

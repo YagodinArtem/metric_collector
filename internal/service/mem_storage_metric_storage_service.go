@@ -1,26 +1,27 @@
 package service
 
 import (
+	"context"
 	"errors"
 
 	models "github.com/YagodinArtem/metric_collector.git/internal/model"
 	"go.uber.org/zap"
 )
 
-type MemStorageMetricStorageService struct {
+type MetricStorageService struct {
 	repo   Repository[models.Metrics, string]
 	onSave func() error
 }
 
-func NewMemStorageMetricStorageService(repo Repository[models.Metrics, string]) *MemStorageMetricStorageService {
-	return &MemStorageMetricStorageService{
+func NewMetricStorageService(repo Repository[models.Metrics, string]) *MetricStorageService {
+	return &MetricStorageService{
 		repo: repo,
 	}
 }
 
-func (m *MemStorageMetricStorageService) SaveNewMetric(metric *models.Metrics) (*models.Metrics, error) {
+func (m *MetricStorageService) SaveNewMetric(metric *models.Metrics) (*models.Metrics, error) {
 
-	savedMetric, err := m.repo.UpdateAtomic(metric.ID, func(existMetric *models.Metrics) (*models.Metrics, error) {
+	savedMetric, err := m.repo.UpdateAtomic(context.Background(), metric.ID, func(existMetric *models.Metrics) (*models.Metrics, error) {
 
 		if existMetric == nil {
 			return metric, nil
@@ -65,17 +66,17 @@ func (m *MemStorageMetricStorageService) SaveNewMetric(metric *models.Metrics) (
 	return savedMetric, err
 }
 
-func (m *MemStorageMetricStorageService) FindByID(id string) (*models.Metrics, error) {
-	return m.repo.FindByID(id)
+func (m *MetricStorageService) FindByID(id string) (*models.Metrics, error) {
+	return m.repo.FindByID(context.Background(), id)
 }
 
-func (m *MemStorageMetricStorageService) FindAll() ([]models.Metrics, error) {
-	return m.repo.FindAll()
+func (m *MetricStorageService) FindAll() ([]models.Metrics, error) {
+	return m.repo.FindAll(context.Background())
 }
 
-func (m *MemStorageMetricStorageService) Delete(metric *models.Metrics) (bool, error) {
+func (m *MetricStorageService) Delete(metric *models.Metrics) (bool, error) {
 
-	savedMetric, err := m.repo.FindByID(metric.ID)
+	savedMetric, err := m.repo.FindByID(context.Background(), metric.ID)
 
 	if err != nil {
 		return false, err
@@ -85,9 +86,9 @@ func (m *MemStorageMetricStorageService) Delete(metric *models.Metrics) (bool, e
 		return false, nil
 	}
 
-	return m.repo.DeleteByID(savedMetric.ID)
+	return m.repo.DeleteByID(context.Background(), savedMetric.ID)
 }
 
-func (m *MemStorageMetricStorageService) SetOnSave(fn func() error) {
+func (m *MetricStorageService) SetOnSave(fn func() error) {
 	m.onSave = fn
 }

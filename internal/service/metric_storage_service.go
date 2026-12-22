@@ -2,7 +2,7 @@ package service
 
 import models "github.com/YagodinArtem/metric_collector.git/internal/model"
 
-type MetricStorageService[TYPE any, ID any] interface {
+type MetricStorage[TYPE any, ID any] interface {
 	SaveNewMetric(metric *TYPE) (*models.Metrics, error)
 
 	Delete(metric *TYPE) (bool, error)
