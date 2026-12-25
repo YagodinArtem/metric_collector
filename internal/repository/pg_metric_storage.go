@@ -263,7 +263,7 @@ func (p *PGMetricStorage) DeleteByID(ctx context.Context, id string) (bool, erro
 
 func (p *PGMetricStorage) UpdateAtomic(
 	ctx context.Context,
-	id string,
+	incoming models.Metrics,
 	updateRulesFn func(existing *models.Metrics) (*models.Metrics, error),
 ) (*models.Metrics, error) {
 	qCtx, cancel := context.WithTimeout(ctx, defaultQueryTimeout)
@@ -277,6 +277,62 @@ func (p *PGMetricStorage) UpdateAtomic(
 		_ = tx.Rollback()
 	}()
 
+	updatedMetric, err := updateMetricTx(qCtx, tx, incoming.ID, updateRulesFn)
+	if err != nil {
+		return nil, err
+	}
+
+	if err = tx.Commit(); err != nil {
+		return nil, fmt.Errorf("commit atomic tx: %w", err)
+	}
+
+	return updatedMetric, nil
+}
+
+func (p *PGMetricStorage) UpdateBatchAtomic(
+	ctx context.Context,
+	incoming []models.Metrics,
+	updateRulesFn func(existing *models.Metrics) (*models.Metrics, error),
+) ([]*models.Metrics, error) {
+	if len(incoming) == 0 {
+		return nil, nil
+	}
+
+	qCtx, cancel := context.WithTimeout(ctx, defaultQueryTimeout)
+	defer cancel()
+
+	tx, err := p.dbClient.BeginTx(qCtx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("begin batch atomic tx: %w", err)
+	}
+	defer func() {
+		_ = tx.Rollback()
+	}()
+
+	result := make([]*models.Metrics, 0, len(incoming))
+	for i := range incoming {
+		updatedMetric, err := updateMetricTx(qCtx, tx, incoming[i].ID, updateRulesFn)
+		if err != nil {
+			return nil, err
+		}
+		if updatedMetric != nil {
+			result = append(result, updatedMetric)
+		}
+	}
+
+	if err = tx.Commit(); err != nil {
+		return nil, fmt.Errorf("commit batch atomic tx: %w", err)
+	}
+
+	return result, nil
+}
+
+func updateMetricTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	id string,
+	updateRulesFn func(existing *models.Metrics) (*models.Metrics, error),
+) (*models.Metrics, error) {
 	const selectQuery = `
 		SELECT id, created, updated, metric_type, delta, value, hash
 		FROM metrics
@@ -287,7 +343,7 @@ func (p *PGMetricStorage) UpdateAtomic(
 	var dao metricDAO
 	var existing *models.Metrics
 
-	err = tx.QueryRowContext(qCtx, selectQuery, id).Scan(
+	err := tx.QueryRowContext(ctx, selectQuery, id).Scan(
 		&dao.ID, &dao.Created, &dao.Updated, &dao.MetricType, &dao.Delta, &dao.Value, &dao.Hash,
 	)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
@@ -318,14 +374,10 @@ func (p *PGMetricStorage) UpdateAtomic(
 			hash        = EXCLUDED.hash
 	`
 
-	if _, err = tx.ExecContext(qCtx, upsertQuery,
+	if _, err = tx.ExecContext(ctx, upsertQuery,
 		updatedDAO.ID, updatedDAO.MetricType, updatedDAO.Delta, updatedDAO.Value, updatedDAO.Hash,
 	); err != nil {
 		return nil, fmt.Errorf("upsert atomic metric %s: %w", id, err)
-	}
-
-	if err = tx.Commit(); err != nil {
-		return nil, fmt.Errorf("commit atomic tx: %w", err)
 	}
 
 	return updatedMetric, nil

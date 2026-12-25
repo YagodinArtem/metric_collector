@@ -1,7 +1,10 @@
 package service
 
-import "context"
+import (
+	"context"
+)
 
+// Repository TODO test this
 type Repository[TYPE any, ID any] interface {
 	SaveOrUpdate(context.Context, *TYPE) (bool, error)
 
@@ -17,5 +20,7 @@ type Repository[TYPE any, ID any] interface {
 
 	DeleteByID(context.Context, ID) (bool, error)
 
-	UpdateAtomic(ctx context.Context, id ID, updateRulesFn func(existing *TYPE) (*TYPE, error)) (*TYPE, error)
+	UpdateAtomic(ctx context.Context, incoming TYPE, updateRulesFn func(existing *TYPE) (*TYPE, error)) (*TYPE, error)
+
+	UpdateBatchAtomic(ctx context.Context, incoming []TYPE, updateRulesFn func(existing *TYPE) (*TYPE, error)) ([]*TYPE, error)
 }

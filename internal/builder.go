@@ -46,6 +46,7 @@ func BuildRouter(
 	router.Use(middleware.GZIP)
 
 	postMetricJSONPattern := "/update"
+	postMetricsBatchJSONPattern := "/updates"
 	postMetricValuePattern := "/value"
 	postMetricPattern := "/update/{type}/{name}/{value}"
 	getMetricPattern := "/value/{type}/{name}"
@@ -55,6 +56,7 @@ func BuildRouter(
 
 	router.Post(postMetricPattern, metricHandler.MetricRequestHandler)
 	router.Post(postMetricJSONPattern, metricHandler.MetricJSONRequestHandler)
+	router.Post(postMetricsBatchJSONPattern, metricHandler.MetricJSONRequestHandler)
 	router.Post(postMetricValuePattern, metricHandler.GetSingleJSONMetric)
 	router.Get(getMetricPattern, metricHandler.GetSingleMetric)
 	router.Get(defaultPath, metricHandler.AllMetricsListHTML)

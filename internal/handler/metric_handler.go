@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"bytes"
 	"encoding/json"
 	"html/template"
 	"net/http"
@@ -9,6 +8,7 @@ import (
 
 	models "github.com/YagodinArtem/metric_collector.git/internal/model"
 	"github.com/YagodinArtem/metric_collector.git/internal/service"
+	"github.com/YagodinArtem/metric_collector.git/internal/util"
 	"github.com/go-chi/chi/v5"
 	"go.uber.org/zap"
 )
@@ -25,8 +25,31 @@ func NewMetricHandler(mss service.MetricStorage[models.Metrics, string]) *Metric
 	}
 }
 
+func (h *MetricHandler) MetricBatchJsonHandler(writer http.ResponseWriter, request *http.Request) {
+	metrics, done := util.Unmarshal[[]models.Metrics](writer, request)
+
+	if !done {
+		return
+	}
+
+	updatedMetric, err := h.mss.SaveMetricBatch(metrics)
+
+	if err != nil {
+		http.Error(writer, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	writer.Header().Set(models.HeaderContentTypeKey, models.ContentTypeJSONVal)
+	writer.WriteHeader(http.StatusOK)
+
+	if err = json.NewEncoder(writer).Encode(updatedMetric); err != nil {
+		zap.S().Errorw("error encoding metric response", "error", err)
+	}
+
+}
+
 func (h *MetricHandler) MetricJSONRequestHandler(writer http.ResponseWriter, request *http.Request) {
-	metric, done := h.unmarshalMetricFromBytes(writer, request)
+	metric, done := util.Unmarshal[models.Metrics](writer, request)
 
 	if !done {
 		return
@@ -179,9 +202,9 @@ func (h *MetricHandler) GetSingleMetric(writer http.ResponseWriter, request *htt
 
 func (h *MetricHandler) GetSingleJSONMetric(writer http.ResponseWriter, request *http.Request) {
 
-	metricReq, done := h.unmarshalMetricFromBytes(writer, request)
+	metricReq, ok := util.Unmarshal[models.Metrics](writer, request)
 
-	if !done {
+	if !ok {
 		return
 	}
 
@@ -235,27 +258,4 @@ func (h *MetricHandler) saveNewMetric(writer http.ResponseWriter, metric models.
 		return nil, false
 	}
 	return updatedMetric, true
-}
-
-func (h *MetricHandler) unmarshalMetricFromBytes(writer http.ResponseWriter, request *http.Request) (models.Metrics, bool) {
-	var metric models.Metrics
-	var buf bytes.Buffer
-
-	_, err := buf.ReadFrom(request.Body)
-
-	if err != nil {
-		zap.S().Errorw("new metric request read body bytes error", "error", err)
-		writer.WriteHeader(http.StatusBadRequest)
-		return models.Metrics{}, false
-	}
-
-	err = json.Unmarshal(buf.Bytes(), &metric)
-
-	if err != nil {
-		zap.S().Errorw("error unmarshall request to metric struct", "error", err)
-		writer.WriteHeader(http.StatusBadRequest)
-		return models.Metrics{}, false
-	}
-
-	return metric, true
 }

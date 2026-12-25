@@ -4,7 +4,7 @@ import (
 	"compress/gzip"
 	"io"
 	"net/http"
-	"slices"
+	"strings"
 	"time"
 
 	models "github.com/YagodinArtem/metric_collector.git/internal/model"
@@ -73,9 +73,8 @@ func WithLog(next http.Handler) http.Handler {
 func UNGZIP(next http.Handler) http.Handler {
 
 	ungzipFn := func(writer http.ResponseWriter, request *http.Request) {
-		encodingTypes := request.Header.Values(models.HeaderContentEncodingKey)
 
-		if !slices.Contains(encodingTypes, models.HeaderContentEncodingValGZIP) {
+		if !hasGzipEncoding(request.Header) {
 			next.ServeHTTP(writer, request)
 			return
 		}
@@ -142,4 +141,15 @@ func GZIP(next http.Handler) http.Handler {
 		writer.Header().Set(models.HeaderContentEncodingKey, models.HeaderContentEncodingValGZIP)
 		next.ServeHTTP(gzipWriter{ResponseWriter: writer, Writer: gz}, request)
 	})
+}
+
+func hasGzipEncoding(headers http.Header) bool {
+	for _, val := range headers.Values(models.HeaderContentEncodingKey) {
+		for part := range strings.SplitSeq(val, ",") {
+			if strings.EqualFold(strings.TrimSpace(part), models.HeaderContentEncodingValGZIP) {
+				return true
+			}
+		}
+	}
+	return false
 }

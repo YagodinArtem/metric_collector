@@ -66,7 +66,7 @@ func TestMemStorage_UpdateAtomic(t *testing.T) {
 
 	_, _ = storage.Save(context.Background(), &testMetric)
 
-	atomic, err := storage.UpdateAtomic(context.Background(), testMetric.ID, func(existing *models.Metrics) (*models.Metrics, error) {
+	atomic, err := storage.UpdateAtomic(context.Background(), testMetric, func(existing *models.Metrics) (*models.Metrics, error) {
 
 		if existing.Value == nil {
 			return nil, errors.New("gauge metric value is nil")
@@ -87,7 +87,14 @@ func TestMemStorage_UpdateAtomic(t *testing.T) {
 
 func TestMemStorage_UpdateAtomic_ConcurrentCounter(t *testing.T) {
 	storage := NewMemStorage()
-	metricID := "concurrent_counter"
+
+	metric := models.Metrics{
+		ID:    "concurrent_counter",
+		MType: "counter",
+		Delta: new(int64(1)),
+		Value: nil,
+		Hash:  "",
+	}
 	const goroutines = 128
 
 	var wg sync.WaitGroup
@@ -97,11 +104,11 @@ func TestMemStorage_UpdateAtomic_ConcurrentCounter(t *testing.T) {
 		go func() {
 			defer wg.Done()
 
-			_, err := storage.UpdateAtomic(context.Background(), metricID, func(existing *models.Metrics) (*models.Metrics, error) {
+			_, err := storage.UpdateAtomic(context.Background(), metric, func(existing *models.Metrics) (*models.Metrics, error) {
 				if existing == nil {
 					delta := int64(1)
 					return &models.Metrics{
-						ID:    metricID,
+						ID:    metric.ID,
 						MType: models.Counter,
 						Delta: &delta,
 					}, nil
@@ -121,7 +128,7 @@ func TestMemStorage_UpdateAtomic_ConcurrentCounter(t *testing.T) {
 
 	wg.Wait()
 
-	res, err := storage.FindByID(context.Background(), metricID)
+	res, err := storage.FindByID(context.Background(), metric.ID)
 	require.NoError(t, err)
 	require.NotNil(t, res)
 	require.NotNil(t, res.Delta)

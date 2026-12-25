@@ -111,11 +111,15 @@ func (s *MemStorage) DeleteByID(_ context.Context, id string) (bool, error) {
 
 }
 
-func (s *MemStorage) UpdateAtomic(_ context.Context, id string, updateRulesFn func(existing *models.Metrics) (*models.Metrics, error)) (*models.Metrics, error) {
+func (s *MemStorage) UpdateAtomic(
+	_ context.Context,
+	incoming models.Metrics,
+	updateRulesFn func(existing *models.Metrics) (*models.Metrics, error),
+) (*models.Metrics, error) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
 
-	current := s.findByID(id)
+	current := s.findByID(incoming.ID)
 
 	updated, err := updateRulesFn(current)
 	if err != nil {
@@ -127,6 +131,58 @@ func (s *MemStorage) UpdateAtomic(_ context.Context, id string, updateRulesFn fu
 	}
 
 	return cloneMetric(updated), nil
+}
+
+func (s *MemStorage) UpdateBatchAtomic(
+	_ context.Context,
+	incoming []models.Metrics,
+	updateRulesFn func(existing *models.Metrics) (*models.Metrics, error),
+) ([]*models.Metrics, error) {
+	if len(incoming) == 0 {
+		return nil, nil
+	}
+
+	s.lock.Lock()
+	defer s.lock.Unlock()
+
+	backups := make(map[string]*models.Metrics, len(incoming))
+	existed := make(map[string]bool, len(incoming))
+
+	rollback := func() {
+		for id, wasPresent := range existed {
+			if !wasPresent {
+				delete(s.storage, id)
+			} else {
+				s.saveOrUpdate(backups[id])
+			}
+		}
+	}
+
+	result := make([]*models.Metrics, 0, len(incoming))
+	for i := range incoming {
+		id := incoming[i].ID
+		current := s.findByID(id)
+
+		if _, seen := existed[id]; !seen {
+			existed[id] = current != nil
+			if current != nil {
+				backups[id] = cloneMetric(current)
+			}
+		}
+
+		updated, err := updateRulesFn(current)
+		if err != nil {
+			rollback()
+			return nil, err
+		}
+
+		if updated != nil {
+			s.saveOrUpdate(updated)
+			result = append(result, cloneMetric(updated))
+		}
+	}
+
+	return result, nil
 }
 
 func (s *MemStorage) saveOrUpdate(metric *models.Metrics) bool {
